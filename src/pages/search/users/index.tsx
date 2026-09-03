@@ -58,6 +58,11 @@ const UserSearchPage: React.FC = () => {
         }}
         request={async (params) => {
           const { current, pageSize, userid, nickname } = params;
+          // 方案A：搜索必须至少提供一个条件（账号或昵称），空条件直接返回空结果，
+          // 不发请求——后端对空条件同样返回空页，这里拦截是为了省一次网络往返。
+          if (!userid?.trim() && !nickname?.trim()) {
+            return { data: [], total: 0, success: true };
+          }
           const response = await searchUsers({
             current,
             pageSize,
