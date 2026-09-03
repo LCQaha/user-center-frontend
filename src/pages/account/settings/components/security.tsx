@@ -1,5 +1,8 @@
-import { Button, List } from 'antd';
-import React from 'react';
+import { DeleteOutlined } from '@ant-design/icons';
+import { history, useModel } from '@umijs/max';
+import { Alert, App, Button, Form, Input, List, Modal } from 'antd';
+import React, { startTransition, useState } from 'react';
+import { deleteAccount } from '@/services/ant-design-pro/api';
 
 type Unpacked<T> = T extends (infer U)[] ? U : T;
 
@@ -63,17 +66,137 @@ const securityData = [
 ];
 
 const SecurityView: React.FC = () => {
-  const data = securityData;
+  const { message } = App.useApp();
+  const { setInitialState } = useModel('@@initialState');
+  const [form] = Form.useForm<API.DeleteAccountParams>();
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const closeDeleteModal = () => {
+    if (deleting) return;
+    setDeleteModalOpen(false);
+    form.resetFields();
+  };
+
+  const handleDeleteAccount = async (values: API.DeleteAccountParams) => {
+    setDeleting(true);
+
+    try {
+      await deleteAccount(values);
+      form.resetFields();
+      setDeleteModalOpen(false);
+      startTransition(() => {
+        setInitialState((state) => ({
+          ...state,
+          currentUser: undefined,
+        }));
+      });
+      message.success('账号已永久注销');
+      history.replace('/user/login');
+    } catch {
+      // 业务错误、HTTP 错误和网络错误由全局请求拦截器统一提示。
+      setDeleting(false);
+    }
+  };
+
+  const data = [
+    ...securityData,
+    {
+      title: '永久注销账号',
+      description: '删除账号及其关联数据，此操作不可撤销',
+      actions: [
+        <Button
+          key="delete-account"
+          danger
+          type="link"
+          icon={<DeleteOutlined />}
+          aria-label="注销账号"
+          onClick={() => setDeleteModalOpen(true)}
+        >
+          注销账号
+        </Button>,
+      ],
+    },
+  ];
+
   return (
-    <List<Unpacked<typeof data>>
-      itemLayout="horizontal"
-      dataSource={data}
-      renderItem={(item) => (
-        <List.Item actions={item.actions}>
-          <List.Item.Meta title={item.title} description={item.description} />
-        </List.Item>
-      )}
-    />
+    <>
+      <List<Unpacked<typeof data>>
+        itemLayout="horizontal"
+        dataSource={data}
+        renderItem={(item) => (
+          <List.Item actions={item.actions}>
+            <List.Item.Meta title={item.title} description={item.description} />
+          </List.Item>
+        )}
+      />
+      <Modal
+        title="永久注销账号"
+        open={deleteModalOpen}
+        okText="永久注销"
+        cancelText="取消"
+        okButtonProps={{ danger: true }}
+        confirmLoading={deleting}
+        closable={!deleting}
+        mask={{ closable: !deleting }}
+        destroyOnHidden
+        onCancel={closeDeleteModal}
+        onOk={() => form.submit()}
+      >
+        <Alert
+          showIcon
+          type="error"
+          title="该操作不可撤销"
+          description="账号、个人资料及后端关联数据将被永久删除。请确认重要数据已完成备份。"
+          style={{ marginBottom: 24 }}
+        />
+        <Form<API.DeleteAccountParams>
+          form={form}
+          layout="vertical"
+          preserve={false}
+          requiredMark={false}
+          onFinish={handleDeleteAccount}
+        >
+          <Form.Item
+            label="当前密码"
+            name="password"
+            rules={[
+              { required: true, message: '请输入当前密码' },
+              { min: 8, message: '密码长度不能少于 8 位' },
+            ]}
+          >
+            <Input.Password
+              autoComplete="current-password"
+              placeholder="用于验证账号所有权"
+              disabled={deleting}
+            />
+          </Form.Item>
+          <Form.Item
+            label={
+              <span>
+                请输入 <strong>DELETE</strong> 确认永久注销
+              </span>
+            }
+            name="confirmation"
+            rules={[
+              { required: true, message: '请输入 DELETE' },
+              {
+                validator: (_, value?: string) =>
+                  value === 'DELETE'
+                    ? Promise.resolve()
+                    : Promise.reject(new Error('确认词必须为 DELETE')),
+              },
+            ]}
+          >
+            <Input
+              autoComplete="off"
+              placeholder="DELETE"
+              disabled={deleting}
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </>
   );
 };
 
