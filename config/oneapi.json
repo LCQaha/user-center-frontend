@@ -6,10 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:8000/"
-    },
-    {
-      "url": "https://localhost:8000/"
+      "url": "http://localhost:8080/"
     }
   ],
   "paths": {
@@ -18,13 +15,14 @@
         "tags": ["api"],
         "description": "获取当前的用户",
         "operationId": "currentUser",
+        "x-swagger-router-controller": "api",
         "responses": {
           "200": {
             "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CurrentUser"
+                  "$ref": "#/components/schemas/CurrentUserResponse"
                 }
               }
             }
@@ -77,13 +75,56 @@
         "description": "登录接口",
         "operationId": "outLogin",
         "tags": ["login"],
+        "x-swagger-router-controller": "api",
         "responses": {
           "200": {
             "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "x-swagger-router-controller": "api"
+    },
+    "/api/account": {
+      "delete": {
+        "tags": ["account"],
+        "description": "永久注销当前登录账号。后端必须根据 Session 获取用户，校验当前密码与确认词后删除账号数据并使 Session 失效。",
+        "operationId": "deleteAccount",
+        "x-swagger-router-controller": "api",
+        "requestBody": {
+          "description": "永久注销账号确认信息",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteAccountResponse"
                 }
               }
             }
@@ -107,6 +148,7 @@
         "tags": ["login"],
         "description": "登录接口",
         "operationId": "login",
+        "x-swagger-router-controller": "api",
         "requestBody": {
           "description": "登录系统",
           "content": {
@@ -124,7 +166,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LoginResult"
+                  "$ref": "#/components/schemas/LoginResponse"
                 }
               }
             }
@@ -144,12 +186,47 @@
       },
       "x-swagger-router-controller": "api"
     },
+    "/api/register": {
+      "post": {
+        "tags": ["api"],
+        "summary": "注册用户",
+        "description": "使用密码注册用户，可选自定义账号；未提供时使用用户 ID + 100000",
+        "operationId": "register",
+        "x-swagger-router-controller": "api",
+        "security": [],
+        "requestBody": {
+          "description": "用户注册参数",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "注册结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-codegen-request-body-name": "body"
+      }
+    },
     "/api/notices": {
       "summary": "getNotices",
       "description": "NoticeIconItem",
       "get": {
         "tags": ["api"],
         "operationId": "getNotices",
+        "x-swagger-router-controller": "api",
         "responses": {
           "200": {
             "description": "Success",
@@ -169,6 +246,7 @@
         "tags": ["rule"],
         "description": "获取规则列表",
         "operationId": "rule",
+        "x-swagger-router-controller": "api",
         "parameters": [
           {
             "name": "current",
@@ -214,6 +292,7 @@
         "tags": ["rule"],
         "description": "新建规则",
         "operationId": "addRule",
+        "x-swagger-router-controller": "api",
         "responses": {
           "200": {
             "description": "Success",
@@ -241,6 +320,7 @@
         "tags": ["rule"],
         "description": "新建规则",
         "operationId": "updateRule",
+        "x-swagger-router-controller": "api",
         "responses": {
           "200": {
             "description": "Success",
@@ -268,6 +348,7 @@
         "tags": ["rule"],
         "description": "删除规则",
         "operationId": "removeRule",
+        "x-swagger-router-controller": "api",
         "responses": {
           "200": {
             "description": "Success",
@@ -386,6 +467,76 @@
           }
         }
       },
+      "CurrentUserResponse": {
+        "required": ["code", "message", "data"],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "00000"
+          },
+          "message": {
+            "type": "string",
+            "example": "成功"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CurrentUser"
+          }
+        }
+      },
+      "LogoutResponse": {
+        "required": ["code", "message", "data"],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "00000"
+          },
+          "message": {
+            "type": "string",
+            "example": "成功"
+          },
+          "data": {
+            "type": "object",
+            "nullable": true
+          }
+        }
+      },
+      "DeleteAccountParams": {
+        "required": ["password", "confirmation"],
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "当前登录账号的密码",
+            "minLength": 8
+          },
+          "confirmation": {
+            "type": "string",
+            "description": "永久注销确认词，固定为 DELETE",
+            "enum": ["DELETE"]
+          }
+        }
+      },
+      "DeleteAccountResponse": {
+        "required": ["code", "message", "data"],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "00000"
+          },
+          "message": {
+            "type": "string",
+            "example": "成功"
+          },
+          "data": {
+            "type": "object",
+            "nullable": true
+          }
+        }
+      },
       "LoginResult": {
         "type": "object",
         "properties": {
@@ -397,6 +548,87 @@
           },
           "currentAuthority": {
             "type": "string"
+          }
+        }
+      },
+      "RegisterParams": {
+        "required": ["password", "confirm"],
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "可选自定义账号；以字母开头，仅包含字母、数字或下划线，长度 4～20 位。未提供时使用用户 ID + 100000",
+            "minLength": 4,
+            "maxLength": 20,
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{3,19}$"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "至少 8 位且不能超过 72 个 UTF-8 字节",
+            "minLength": 8
+          },
+          "confirm": {
+            "type": "string",
+            "format": "password",
+            "description": "确认密码，必须与 password 一致",
+            "minLength": 8
+          }
+        }
+      },
+      "LoginResponse": {
+        "required": ["code", "message", "data"],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "00000"
+          },
+          "message": {
+            "type": "string",
+            "example": "成功"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LoginResult"
+          }
+        }
+      },
+      "RegisterResult": {
+        "required": ["status", "type", "currentAuthority", "username"],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["ok", "error"]
+          },
+          "type": {
+            "type": "string",
+            "enum": ["account"]
+          },
+          "currentAuthority": {
+            "type": "string",
+            "enum": ["user", "guest"]
+          },
+          "username": {
+            "type": "string",
+            "description": "最终登录账号"
+          }
+        }
+      },
+      "RegisterResponse": {
+        "required": ["code", "message", "data"],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "00000"
+          },
+          "message": {
+            "type": "string",
+            "example": "成功"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RegisterResult"
           }
         }
       },
@@ -507,20 +739,20 @@
         }
       },
       "ErrorResponse": {
-        "required": ["errorCode"],
+        "required": ["code", "message", "data"],
         "type": "object",
         "properties": {
-          "errorCode": {
+          "code": {
             "type": "string",
             "description": "业务约定的错误码"
           },
-          "errorMessage": {
+          "message": {
             "type": "string",
             "description": "业务上的错误信息"
           },
-          "success": {
-            "type": "boolean",
-            "description": "业务上的请求是否成功"
+          "data": {
+            "type": "object",
+            "nullable": true
           }
         }
       },
