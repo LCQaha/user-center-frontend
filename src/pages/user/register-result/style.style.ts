@@ -3,7 +3,8 @@ import { createStyles } from 'antd-style';
 const useStyles = createStyles(() => {
   return {
     registerResult: {
-      width: '800px',
+      width: '100%',
+      maxWidth: '800px',
       minHeight: '400px',
       margin: 'auto',
       padding: '80px',
