@@ -61,6 +61,8 @@ describe('app getInitialState', () => {
   it('should fetch currentUser when not on login page', async () => {
     const { getInitialState } = await import('./app');
     mockQueryCurrentUser.mockResolvedValue({
+      code: '00000',
+      message: '成功',
       data: {
         name: 'Test User',
         access: 'admin',
@@ -124,6 +126,8 @@ describe('app getInitialState', () => {
   it('should include default settings in initial state', async () => {
     const { getInitialState } = await import('./app');
     mockQueryCurrentUser.mockResolvedValue({
+      code: '00000',
+      message: '成功',
       data: { name: 'User' },
     });
 
@@ -135,6 +139,8 @@ describe('app getInitialState', () => {
   it('fetchUserInfo should return user data on success', async () => {
     const { getInitialState } = await import('./app');
     mockQueryCurrentUser.mockResolvedValue({
+      code: '00000',
+      message: '成功',
       data: { name: 'Fetched User', access: 'user' },
     });
 

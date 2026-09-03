@@ -20,17 +20,15 @@ export default {
   'GET /api/currentUser': (_req: Request, res: Response) => {
     if (!getAccess()) {
       res.status(401).send({
-        data: {
-          isLogin: false,
-        },
-        errorCode: '401',
-        errorMessage: '请先登录！',
-        success: true,
+        code: 'A0201',
+        message: '请先登录！',
+        data: null,
       });
       return;
     }
     res.send({
-      success: true,
+      code: '00000',
+      message: '成功',
       data: {
         ...defaultUser,
         access: getAccess(),
@@ -63,42 +61,54 @@ export default {
     await waitTime(2000);
     if (password === 'ant.design' && username === 'admin') {
       res.send({
-        status: 'ok',
-        type,
-        currentAuthority: 'admin',
+        code: '00000',
+        message: '成功',
+        data: {
+          status: 'ok',
+          type,
+          currentAuthority: 'admin',
+        },
       });
       access = 'admin';
       return;
     }
     if (password === 'ant.design' && username === 'user') {
       res.send({
-        status: 'ok',
-        type,
-        currentAuthority: 'user',
+        code: '00000',
+        message: '成功',
+        data: {
+          status: 'ok',
+          type,
+          currentAuthority: 'user',
+        },
       });
       access = 'user';
       return;
     }
     if (type === 'mobile') {
       res.send({
-        status: 'ok',
-        type,
-        currentAuthority: 'admin',
+        code: '00000',
+        message: '成功',
+        data: {
+          status: 'ok',
+          type,
+          currentAuthority: 'admin',
+        },
       });
       access = 'admin';
       return;
     }
 
     res.send({
-      status: 'error',
-      type,
-      currentAuthority: 'guest',
+      code: 'A0210',
+      message: '账号或密码错误',
+      data: null,
     });
     access = 'guest';
   },
   'POST /api/login/outLogin': (_req: Request, res: Response) => {
     access = '';
-    res.send({ data: {}, success: true });
+    res.send({ code: '00000', message: '成功', data: null });
   },
   'GET /api/500': (_req: Request, res: Response) => {
     res.status(500).send({

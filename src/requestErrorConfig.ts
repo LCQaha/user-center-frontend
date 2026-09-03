@@ -3,6 +3,17 @@ import type { RequestConfig } from '@umijs/max';
 import { getIntl } from '@umijs/max';
 import { message, notification } from 'antd';
 
+type RequestFeedbackApi = {
+  message: Pick<typeof message, 'error' | 'warning'>;
+  notification: Pick<typeof notification, 'open'>;
+};
+
+let requestFeedback: RequestFeedbackApi = { message, notification };
+
+export const setRequestFeedback = (feedback: RequestFeedbackApi) => {
+  requestFeedback = feedback;
+};
+
 // 错误处理方案： 错误类型
 enum ErrorShowType {
   SILENT = 0,
@@ -11,14 +22,79 @@ enum ErrorShowType {
   NOTIFICATION = 3,
   REDIRECT = 9,
 }
-// 与后端约定的响应数据格式
-interface ResponseStructure {
-  success: boolean;
-  data: unknown;
-  errorCode?: number;
+const SUCCESS_CODE = '00000';
+
+const BUSINESS_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  A0001: '请求参数错误',
+  A0002: '请求方式错误',
+  A0003: '请求体不能为空',
+  A0110: '账号格式错误',
+  A0111: '账号已存在',
+  A0121: '密码长度不能少于 8 位',
+  A0122: '密码不能超过 72 个 UTF-8 字节',
+  A0123: '两次输入的密码不一致',
+  A0201: '请先登录',
+  A0202: '账号已被禁用',
+  A0203: '账号已注销',
+  A0204: '账号状态异常',
+  A0210: '账号或密码错误',
+  A0301: '注销确认信息错误',
+  A0310: '当前密码错误',
+  B0001: '服务器执行异常，请稍后重试',
+  B0002: '数据库操作失败，请稍后重试',
+  B0101: '用户保存失败，请稍后重试',
+  B0201: '登录信息更新失败，请稍后重试',
+  B0301: '账号注销失败，请稍后重试',
+  C0001: '第三方服务暂时不可用，请稍后重试',
+};
+
+const getBusinessErrorMessage = (
+  code: string | number,
+  backendMessage?: string,
+) => {
+  const normalizedMessage = backendMessage?.trim();
+  if (normalizedMessage) return normalizedMessage;
+
+  return BUSINESS_ERROR_MESSAGES[String(code)] || '请求失败，请稍后重试';
+};
+
+const getHttpErrorMessage = (status: number) => {
+  if (status === 401) return '登录状态已失效，请重新登录';
+  if (status === 403) return '没有权限执行此操作';
+  if (status === 404) return '请求的接口不存在，请联系管理员';
+  if (status >= 500) return '服务器异常，请稍后重试';
+  return `请求失败（HTTP ${status}）`;
+};
+
+// 当前后端统一响应格式
+interface BaseResponseStructure {
+  code: string;
+  message: string;
+  data: unknown | null;
+}
+
+// Ant Design Pro 示例接口的旧格式，迁移期间保留兼容。
+interface LegacyResponseStructure {
+  success?: boolean;
+  data?: unknown;
+  errorCode?: string | number;
   errorMessage?: string;
   showType?: ErrorShowType;
 }
+
+interface BusinessErrorInfo {
+  code: string | number;
+  message: string;
+  data?: unknown;
+  showType?: ErrorShowType;
+}
+
+const throwBusinessError = (info: BusinessErrorInfo): never => {
+  const error: any = new Error(info.message);
+  error.name = 'BizError';
+  error.info = info;
+  throw error;
+};
 
 /**
  * @name 错误处理
@@ -30,13 +106,30 @@ export const errorConfig: RequestConfig = {
   errorConfig: {
     // 错误抛出
     errorThrower: (res) => {
-      const { success, data, errorCode, errorMessage, showType } =
-        res as unknown as ResponseStructure;
-      if (!success) {
-        const error: any = new Error(errorMessage);
-        error.name = 'BizError';
-        error.info = { errorCode, errorMessage, showType, data };
-        throw error; // 抛出自制的错误
+      const response = res as unknown as Partial<BaseResponseStructure> &
+        LegacyResponseStructure;
+
+      if (typeof response.code === 'string') {
+        if (response.code !== SUCCESS_CODE) {
+          throwBusinessError({
+            code: response.code,
+            message: getBusinessErrorMessage(response.code, response.message),
+            data: response.data,
+          });
+        }
+        return;
+      }
+
+      if (response.success === false) {
+        throwBusinessError({
+          code: response.errorCode ?? 'UNKNOWN',
+          message: getBusinessErrorMessage(
+            response.errorCode ?? 'UNKNOWN',
+            response.errorMessage,
+          ),
+          data: response.data,
+          showType: response.showType,
+        });
       }
     },
     // 错误接收及处理
@@ -44,21 +137,21 @@ export const errorConfig: RequestConfig = {
       if (opts?.skipErrorHandler) throw error;
       // 我们的 errorThrower 抛出的错误。
       if (error.name === 'BizError') {
-        const errorInfo: ResponseStructure | undefined = error.info;
+        const errorInfo: BusinessErrorInfo | undefined = error.info;
         if (errorInfo) {
-          const { errorMessage, errorCode } = errorInfo;
+          const { message: errorMessage, code: errorCode } = errorInfo;
           switch (errorInfo.showType) {
             case ErrorShowType.SILENT:
               // do nothing
               break;
             case ErrorShowType.WARN_MESSAGE:
-              message.warning(errorMessage);
+              requestFeedback.message.warning(errorMessage);
               break;
             case ErrorShowType.ERROR_MESSAGE:
-              message.error(errorMessage);
+              requestFeedback.message.error(errorMessage);
               break;
             case ErrorShowType.NOTIFICATION:
-              notification.open({
+              requestFeedback.notification.open({
                 title: errorCode,
                 description: errorMessage,
               });
@@ -67,25 +160,36 @@ export const errorConfig: RequestConfig = {
               window.location.href = '/user/login';
               break;
             default:
-              message.error(errorMessage);
+              requestFeedback.message.error(errorMessage);
           }
         }
       } else if (error.response) {
         // Axios 的错误
         // 请求成功发出且服务器也响应了状态码，但状态代码超出了 2xx 的范围
-        message.error(`Response status:${error.response.status}`);
+        const responseData = error.response.data as
+          | Partial<BaseResponseStructure>
+          | undefined;
+        requestFeedback.message.error(
+          responseData?.code
+            ? getBusinessErrorMessage(responseData.code, responseData.message)
+            : responseData?.message ||
+                getHttpErrorMessage(error.response.status),
+        );
       } else if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        message.error(
+        requestFeedback.message.error(
           getIntl().formatMessage({
             id: 'app.request.offline',
-            defaultMessage:
-              'Network unavailable. Please check your connection and try again.',
+            defaultMessage: '网络不可用，请检查网络设置后重试',
           }),
         );
+      } else if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+        requestFeedback.message.error('请求超时，请检查网络设置后重试');
       } else if (error.request) {
-        message.error('None response! Please retry.');
+        requestFeedback.message.error(
+          '服务器连接失败，请检查网络设置或确认后端服务已启动',
+        );
       } else {
-        message.error('Request error, please retry.');
+        requestFeedback.message.error('请求处理失败，请稍后重试');
       }
     },
   },
@@ -103,6 +207,25 @@ export const errorConfig: RequestConfig = {
     },
   ],
 
-  // 响应拦截器
-  responseInterceptors: [],
+  // Umi 内置逻辑只会在 success === false 时调用 errorThrower，
+  // 因此后端的 code/message/data 协议需要在这里主动校验。
+  responseInterceptors: [
+    (response) => {
+      const responseData = response.data as Partial<BaseResponseStructure>;
+      if (
+        typeof responseData?.code === 'string' &&
+        responseData.code !== SUCCESS_CODE
+      ) {
+        throwBusinessError({
+          code: responseData.code,
+          message: getBusinessErrorMessage(
+            responseData.code,
+            responseData.message,
+          ),
+          data: responseData.data,
+        });
+      }
+      return response;
+    },
+  ],
 };

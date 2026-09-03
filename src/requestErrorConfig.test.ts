@@ -29,7 +29,61 @@ describe('requestErrorConfig', () => {
   });
 
   describe('errorThrower', () => {
-    it('should throw error when success is false', () => {
+    it('should throw error when backend code is not successful', () => {
+      const response = {
+        code: 'A0111',
+        message: '账号已存在',
+        data: null,
+      };
+
+      expect(() => {
+        errorThrower(response);
+      }).toThrow('账号已存在');
+    });
+
+    it('should not throw error when backend code is successful', () => {
+      const response = {
+        code: '00000',
+        message: '成功',
+        data: { id: 1 },
+      };
+
+      expect(() => {
+        errorThrower(response);
+      }).not.toThrow();
+    });
+
+    it('should throw BizError with correct info', () => {
+      const response = {
+        code: 'A0210',
+        message: '账号或密码错误',
+        data: { detail: 'more info' },
+      };
+
+      expect.assertions(4);
+      try {
+        errorThrower(response);
+      } catch (error: any) {
+        expect(error.name).toBe('BizError');
+        expect(error.info.code).toBe('A0210');
+        expect(error.info.message).toBe('账号或密码错误');
+        expect(error.info.data).toEqual({ detail: 'more info' });
+      }
+    });
+
+    it('should fall back to the frontend message mapped by business code', () => {
+      const response = {
+        code: 'A0210',
+        message: '',
+        data: null,
+      };
+
+      expect(() => {
+        errorThrower(response);
+      }).toThrow('账号或密码错误');
+    });
+
+    it('should continue to support legacy example responses', () => {
       const response = {
         success: false,
         data: null,
@@ -41,38 +95,6 @@ describe('requestErrorConfig', () => {
       expect(() => {
         errorThrower(response);
       }).toThrow('Bad Request');
-    });
-
-    it('should not throw error when success is true', () => {
-      const response = {
-        success: true,
-        data: { id: 1 },
-      };
-
-      expect(() => {
-        errorThrower(response);
-      }).not.toThrow();
-    });
-
-    it('should throw BizError with correct info', () => {
-      const response = {
-        success: false,
-        data: { detail: 'more info' },
-        errorCode: 403,
-        errorMessage: 'Forbidden',
-        showType: 3,
-      };
-
-      expect.assertions(5);
-      try {
-        errorThrower(response);
-      } catch (error: any) {
-        expect(error.name).toBe('BizError');
-        expect(error.info.errorCode).toBe(403);
-        expect(error.info.errorMessage).toBe('Forbidden');
-        expect(error.info.showType).toBe(3);
-        expect(error.info.data).toEqual({ detail: 'more info' });
-      }
     });
   });
 
@@ -90,8 +112,8 @@ describe('requestErrorConfig', () => {
       const error: any = new Error('Silent error');
       error.name = 'BizError';
       error.info = {
-        errorCode: 1001,
-        errorMessage: 'Silent error',
+        code: 1001,
+        message: 'Silent error',
         showType: 0,
       };
 
@@ -106,8 +128,8 @@ describe('requestErrorConfig', () => {
       const error: any = new Error('Warning');
       error.name = 'BizError';
       error.info = {
-        errorCode: 1002,
-        errorMessage: 'This is a warning',
+        code: 1002,
+        message: 'This is a warning',
         showType: 1,
       };
 
@@ -120,8 +142,8 @@ describe('requestErrorConfig', () => {
       const error: any = new Error('Error message');
       error.name = 'BizError';
       error.info = {
-        errorCode: 1003,
-        errorMessage: 'This is an error',
+        code: 1003,
+        message: 'This is an error',
         showType: 2,
       };
 
@@ -134,8 +156,8 @@ describe('requestErrorConfig', () => {
       const error: any = new Error('Notification');
       error.name = 'BizError';
       error.info = {
-        errorCode: 1004,
-        errorMessage: 'This is a notification',
+        code: 1004,
+        message: 'This is a notification',
         showType: 3,
       };
 
@@ -151,8 +173,8 @@ describe('requestErrorConfig', () => {
       const error: any = new Error('Redirect');
       error.name = 'BizError';
       error.info = {
-        errorCode: 401,
-        errorMessage: 'Unauthorized',
+        code: 401,
+        message: 'Unauthorized',
         showType: 9,
       };
 
@@ -168,8 +190,8 @@ describe('requestErrorConfig', () => {
       const error: any = new Error('Unknown type');
       error.name = 'BizError';
       error.info = {
-        errorCode: 1005,
-        errorMessage: 'Unknown error type',
+        code: 1005,
+        message: 'Unknown error type',
         showType: 99,
       };
 
@@ -187,7 +209,23 @@ describe('requestErrorConfig', () => {
 
       errorHandler(error, {});
 
-      expect(message.error).toHaveBeenCalledWith('Response status:500');
+      expect(message.error).toHaveBeenCalledWith('服务器异常，请稍后重试');
+    });
+
+    it('should display BaseResponse message for axios errors', () => {
+      const error: any = new Error('Axios error');
+      error.response = {
+        status: 409,
+        data: {
+          code: 'A0111',
+          message: '账号已存在',
+          data: null,
+        },
+      };
+
+      errorHandler(error, {});
+
+      expect(message.error).toHaveBeenCalledWith('账号已存在');
     });
 
     it('should handle offline error', () => {
@@ -204,7 +242,7 @@ describe('requestErrorConfig', () => {
         errorHandler(error, {});
 
         expect(message.error).toHaveBeenCalledWith(
-          'Network unavailable. Please check your connection and try again.',
+          '网络不可用，请检查网络设置后重试',
         );
       } finally {
         Object.defineProperty(navigator, 'onLine', {
@@ -221,7 +259,19 @@ describe('requestErrorConfig', () => {
       errorHandler(error, {});
 
       expect(message.error).toHaveBeenCalledWith(
-        'None response! Please retry.',
+        '服务器连接失败，请检查网络设置或确认后端服务已启动',
+      );
+    });
+
+    it('should handle request timeout', () => {
+      const error: any = new Error('Timeout');
+      error.code = 'ECONNABORTED';
+      error.request = {};
+
+      errorHandler(error, {});
+
+      expect(message.error).toHaveBeenCalledWith(
+        '请求超时，请检查网络设置后重试',
       );
     });
 
@@ -230,9 +280,7 @@ describe('requestErrorConfig', () => {
 
       errorHandler(error, {});
 
-      expect(message.error).toHaveBeenCalledWith(
-        'Request error, please retry.',
-      );
+      expect(message.error).toHaveBeenCalledWith('请求处理失败，请稍后重试');
     });
   });
 
@@ -263,6 +311,48 @@ describe('requestErrorConfig', () => {
       const result = interceptor(config);
 
       expect(result.url).toBeUndefined();
+    });
+  });
+
+  describe('responseInterceptors', () => {
+    const interceptor = errorConfig
+      .responseInterceptors?.[0] as unknown as (response: {
+      data: unknown;
+    }) => { data: unknown };
+
+    it('should pass through a successful backend response', () => {
+      const response = {
+        data: {
+          code: '00000',
+          message: '成功',
+          data: { id: 1 },
+        },
+      };
+
+      expect(interceptor(response)).toBe(response);
+    });
+
+    it('should throw BizError for a failed backend response', () => {
+      const response = {
+        data: {
+          code: 'A0210',
+          message: '账号或密码错误',
+          data: null,
+        },
+      };
+
+      expect(() => interceptor(response)).toThrow('账号或密码错误');
+    });
+
+    it('should leave legacy responses for Umi errorThrower', () => {
+      const response = {
+        data: {
+          success: false,
+          errorMessage: 'Legacy error',
+        },
+      };
+
+      expect(interceptor(response)).toBe(response);
     });
   });
 });

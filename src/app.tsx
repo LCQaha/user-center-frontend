@@ -3,6 +3,7 @@ import type { Settings as LayoutSettings } from '@ant-design/pro-components';
 import { SettingDrawer } from '@ant-design/pro-components';
 import type { RequestConfig, RunTimeLayoutConfig } from '@umijs/max';
 import { history, Link } from '@umijs/max';
+import { App as AntdApp } from 'antd';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import React from 'react';
@@ -21,10 +22,20 @@ import {
 } from '@/components';
 import { currentUser as queryCurrentUser } from '@/services/ant-design-pro/api';
 import defaultSettings from '../config/defaultSettings';
-import { errorConfig } from './requestErrorConfig';
+import { errorConfig, setRequestFeedback } from './requestErrorConfig';
 
 const isDev = process.env.NODE_ENV === 'development';
 const loginPath = '/user/login';
+
+const RequestFeedbackBridge = () => {
+  const { message, notification } = AntdApp.useApp();
+
+  React.useEffect(() => {
+    setRequestFeedback({ message, notification });
+  }, [message, notification]);
+
+  return null;
+};
 
 /**
  * @see https://umijs.org/docs/api/runtime-config#getinitialstate
@@ -190,13 +201,14 @@ export const layout: RunTimeLayoutConfig = ({
  * @doc https://umijs.org/docs/max/request#配置
  */
 export const request: RequestConfig = {
-  baseURL: isDev ? '' : 'https://pro-api.ant-design-demo.workers.dev',
+  baseURL: '',
   ...errorConfig,
 };
 
 export function rootContainer(container: React.ReactNode) {
   return (
     <>
+      <RequestFeedbackBridge />
       <OfflineBanner />
       <ErrorBoundary>{container}</ErrorBoundary>
     </>
