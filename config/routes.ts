@@ -293,6 +293,11 @@ export default [
     component: './search/users',
   },
   {
+    path: '/test/*',
+    layout: false,
+    component: './test',
+  },
+  {
     path: '/',
     redirect: '/dashboard/analysis',
   },
