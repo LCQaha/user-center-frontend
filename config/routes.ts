@@ -287,6 +287,12 @@ export default [
     component: './chatbot',
   },
   {
+    path: '/search/users',
+    name: 'user-search',
+    icon: 'team',
+    component: './search/users',
+  },
+  {
     path: '/',
     redirect: '/dashboard/analysis',
   },
