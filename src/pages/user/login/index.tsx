@@ -4,7 +4,14 @@ import { FormattedMessage, history, useIntl, useModel } from '@umijs/max';
 import { App, Button } from 'antd';
 import React, { startTransition } from 'react';
 import { login } from '@/services/ant-design-pro/api';
+import {
+  clearCsrfToken,
+  ensureCsrfToken,
+  markBackendUnreachable,
+} from '@/utils/csrf';
+import { isBackendUnreachableError } from '@/utils/requestError';
 import AuthPage from '../components/AuthPage';
+import { showLoginError } from './loginError';
 
 /**
  * Validate redirect URL to prevent open redirect attacks.
@@ -43,9 +50,18 @@ const Login: React.FC = () => {
 
   const handleSubmit = async (values: API.LoginParams) => {
     try {
-      const response = await login({ ...values, type: 'account' });
+      // 登录属于写请求：先向后端取一次 CSRF 令牌
+      await ensureCsrfToken(true);
+      // 登录失败由当前页面统一展示，避免全局处理器与页面重复提示，
+      // 同时确保后端以 HTTP 401 返回 A0210 时也一定有可见反馈。
+      const response = await login(
+        { ...values, type: 'account' },
+        { skipErrorHandler: true },
+      );
       const loginResult = response.data;
       if (response.code === '00000' && loginResult?.status === 'ok') {
+        // 登录后服务端会作废旧令牌，清空缓存，后续写请求自动重新获取
+        clearCsrfToken();
         const defaultLoginSuccessMessage = intl.formatMessage({
           id: 'pages.login.success',
           defaultMessage: '登录成功！',
@@ -59,8 +75,14 @@ const Login: React.FC = () => {
       }
 
       message.error('登录响应格式异常，请稍后重试');
-    } catch {
-      // 业务错误、HTTP 错误和网络错误由全局请求拦截器统一提示。
+    } catch (error) {
+      // 业务错误、HTTP 错误和网络错误由全局请求拦截器统一提示；
+      // 后端未启动/网关超时等场景，AuthPage 顶部横幅会持续展示。
+      if (isBackendUnreachableError(error)) {
+        markBackendUnreachable();
+        return;
+      }
+      showLoginError(error, message);
     }
   };
 
