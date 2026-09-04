@@ -1,14 +1,17 @@
-import { LockOutlined, UserOutlined } from '@ant-design/icons';
+import { LockOutlined, SmileOutlined, UserOutlined } from '@ant-design/icons';
 import { LoginForm, ProFormText } from '@ant-design/pro-components';
 import { useMutation } from '@tanstack/react-query';
 import { history, useIntl } from '@umijs/max';
 import { App, Button } from 'antd';
 import type { FC } from 'react';
 import { register as registerUser } from '@/services/ant-design-pro/api';
+import { ensureCsrfToken, markBackendUnreachable } from '@/utils/csrf';
+import { isBackendUnreachableError } from '@/utils/requestError';
 import AuthPage from '../components/AuthPage';
 
 const ACCOUNT_PATTERN = /^[a-zA-Z][a-zA-Z0-9_]{3,19}$/;
 const MAX_PASSWORD_BYTES = 72;
+const MAX_NICKNAME_LENGTH = 30;
 
 const Register: FC = () => {
   const { message } = App.useApp();
@@ -16,11 +19,16 @@ const Register: FC = () => {
 
   const { isPending: submitting, mutateAsync: submitRegistration } =
     useMutation({
-      mutationFn: (values: API.RegisterParams) =>
-        registerUser({
+      mutationFn: async (values: API.RegisterParams) => {
+        // 注册属于写请求：先取一次 CSRF 令牌
+        await ensureCsrfToken(true);
+        return registerUser({
           ...values,
+          // 昵称与自定义账号均去除首尾空白后提交，由后端做最终校验。
+          nickname: values.nickname.trim(),
           username: values.username?.trim() || undefined,
-        }),
+        });
+      },
       onSuccess: (response) => {
         if (response.code !== '00000' || response.data?.status !== 'ok') {
           message.error('注册响应格式异常，请稍后重试');
@@ -71,12 +79,38 @@ const Register: FC = () => {
           try {
             const response = await submitRegistration(values);
             return response.code === '00000' && response.data?.status === 'ok';
-          } catch {
-            // 具体失败原因由全局请求拦截器统一提示。
+          } catch (error) {
+            // 具体失败原因由全局请求拦截器统一提示；
+            // 后端未启动/网关超时等场景，AuthPage 顶部横幅会持续展示。
+            if (isBackendUnreachableError(error)) {
+              markBackendUnreachable();
+            }
             return false;
           }
         }}
       >
+        <ProFormText
+          fieldProps={{
+            autoComplete: 'nickname',
+            maxLength: MAX_NICKNAME_LENGTH,
+            prefix: <SmileOutlined />,
+            size: 'large',
+          }}
+          name="nickname"
+          label="昵称"
+          placeholder="昵称会展示给其他用户"
+          rules={[
+            {
+              required: true,
+              whitespace: true,
+              message: '请输入昵称',
+            },
+            {
+              max: MAX_NICKNAME_LENGTH,
+              message: `昵称不能超过 ${MAX_NICKNAME_LENGTH} 个字符`,
+            },
+          ]}
+        />
         <ProFormText
           fieldProps={{
             autoComplete: 'username',
@@ -85,7 +119,8 @@ const Register: FC = () => {
             size: 'large',
           }}
           name="username"
-          placeholder="自定义账号（可选，留空将自动生成）"
+          label="账号"
+          placeholder="选填，留空将自动生成"
           rules={[
             {
               validator: (_, value?: string) => {
@@ -109,6 +144,7 @@ const Register: FC = () => {
             size: 'large',
           }}
           name="password"
+          label="密码"
           placeholder="请输入至少 8 位密码"
           rules={[
             {
@@ -142,6 +178,7 @@ const Register: FC = () => {
             size: 'large',
           }}
           name="confirm"
+          label="确认密码"
           placeholder="请再次输入密码"
           rules={[
             {

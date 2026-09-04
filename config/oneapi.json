@@ -552,9 +552,14 @@
         }
       },
       "RegisterParams": {
-        "required": ["password", "confirm"],
+        "required": ["nickname", "password", "confirm"],
         "type": "object",
         "properties": {
+          "nickname": {
+            "type": "string",
+            "description": "必填的自定义昵称，去除首尾空白后保存，长度 1～30 个字符",
+            "maxLength": 30
+          },
           "username": {
             "type": "string",
             "description": "可选自定义账号；以字母开头，仅包含字母、数字或下划线，长度 4～20 位。未提供时使用用户 ID + 100000",

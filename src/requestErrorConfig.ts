@@ -1,7 +1,8 @@
-﻿import type { RequestOptions } from '@@/plugin-request/request';
+import type { RequestOptions } from '@@/plugin-request/request';
 import type { RequestConfig } from '@umijs/max';
 import { getIntl } from '@umijs/max';
 import { message, notification } from 'antd';
+import { getCsrfToken } from './utils/csrf';
 
 type RequestFeedbackApi = {
   message: Pick<typeof message, 'error' | 'warning'>;
@@ -30,9 +31,11 @@ const BUSINESS_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   A0003: '请求体不能为空',
   A0110: '账号格式错误',
   A0111: '账号已存在',
+  A0120: '昵称不能为空',
   A0121: '密码长度不能少于 8 位',
   A0122: '密码不能超过 72 个 UTF-8 字节',
   A0123: '两次输入的密码不一致',
+  A0124: '昵称不能超过 30 个字符',
   A0201: '请先登录',
   A0202: '账号已被禁用',
   A0203: '账号已注销',
@@ -62,6 +65,8 @@ const getHttpErrorMessage = (status: number) => {
   if (status === 401) return '登录状态已失效，请重新登录';
   if (status === 403) return '没有权限执行此操作';
   if (status === 404) return '请求的接口不存在，请联系管理员';
+  if (status === 502 || status === 503 || status === 504)
+    return '后端服务繁忙或未启动，请稍后重试';
   if (status >= 500) return '服务器异常，请稍后重试';
   return `请求失败（HTTP ${status}）`;
 };
@@ -203,6 +208,21 @@ export const errorConfig: RequestConfig = {
       // if (token) {
       //   config.headers = { ...config.headers, Authorization: `Bearer ${token}` };
       // }
+      return config;
+    },
+    // 后端对所有写请求强制校验 CSRF（X-CSRF-TOKEN），
+    // 令牌由 utils/csrf 缓存，写请求前请调用 ensureCsrfToken(true)。
+    (config: RequestOptions) => {
+      const method = (config.method ?? 'get').toLowerCase();
+      if (method !== 'get' && method !== 'head' && method !== 'options') {
+        const token = getCsrfToken();
+        if (token) {
+          config.headers = {
+            ...(config.headers ?? {}),
+            'X-CSRF-TOKEN': token,
+          };
+        }
+      }
       return config;
     },
   ],

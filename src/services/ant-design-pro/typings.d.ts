@@ -110,6 +110,8 @@ declare namespace API {
   };
 
   type RegisterParams = {
+    /** 必填的自定义昵称，去除首尾空白后保存，长度 1～30 个字符 */
+    nickname: string;
     /** 可选自定义账号；以字母开头，仅包含字母、数字或下划线，长度 4～20 位。未提供时使用用户 ID + 100000 */
     username?: string;
     /** 至少 8 位且不能超过 72 个 UTF-8 字节 */
