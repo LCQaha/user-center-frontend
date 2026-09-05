@@ -14,7 +14,7 @@ type SettingsState = {
 };
 
 const menuMap: Record<string, React.ReactNode> = {
-  base: '基本设置',
+  base: '基本资料',
   security: '安全设置',
   binding: '账号绑定',
   notification: '新消息通知',

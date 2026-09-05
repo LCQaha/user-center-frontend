@@ -22,6 +22,15 @@ vi.mock('@/services/ant-design-pro/api', () => ({
   deleteAccount: vi.fn(),
 }));
 
+vi.mock('@/utils/csrf', () => ({
+  ensureCsrfToken: vi.fn().mockResolvedValue(undefined),
+  clearCsrfToken: vi.fn(),
+}));
+
+vi.mock('../service', () => ({
+  changePassword: vi.fn(),
+}));
+
 describe('SecurityView account deletion', () => {
   beforeEach(() => {
     vi.clearAllMocks();

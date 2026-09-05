@@ -5,9 +5,10 @@ import {
 } from '@ant-design/icons';
 import { history, useModel } from '@umijs/max';
 import type { MenuProps } from 'antd';
-import { Spin } from 'antd';
+import { App, Spin } from 'antd';
 import React, { startTransition } from 'react';
 import { outLogin } from '@/services/ant-design-pro/api';
+import { clearCsrfToken, ensureCsrfToken } from '@/utils/csrf';
 import HeaderDropdown from '../HeaderDropdown';
 
 type GlobalHeaderRightProps = {
@@ -35,38 +36,46 @@ const menuItems: MenuProps['items'] = [
   },
 ];
 
-const loginOut = async () => {
-  try {
-    await outLogin();
-  } catch {
-    // Local logout has already cleared user state; redirect should still proceed.
-  }
-  const { search, pathname } = window.location;
-  const urlParams = new URL(window.location.href).searchParams;
-  const searchParams = new URLSearchParams({
-    redirect: pathname + search,
-  });
-  const redirect = urlParams.get('redirect');
-  if (window.location.pathname !== '/user/login' && !redirect) {
-    history.replace({
-      pathname: '/user/login',
-      search: searchParams.toString(),
-    });
-  }
-};
-
 export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
   children,
 }) => {
   const { initialState, setInitialState } = useModel('@@initialState');
+  const { message } = App.useApp();
+
+  /**
+   * 先等服务端退出成功再清空本地状态并跳转，
+   * 避免出现“前端已退出、后端 Session 仍有效”的假退出。
+   */
+  const handleLogout = async (): Promise<void> => {
+    try {
+      await ensureCsrfToken(true);
+      await outLogin();
+      clearCsrfToken();
+    } catch {
+      message.error('退出登录失败，请稍后重试');
+      return;
+    }
+    startTransition(() => {
+      setInitialState((s) => ({ ...s, currentUser: undefined }));
+    });
+    const { search, pathname } = window.location;
+    const urlParams = new URL(window.location.href).searchParams;
+    const searchParams = new URLSearchParams({
+      redirect: pathname + search,
+    });
+    const redirect = urlParams.get('redirect');
+    if (window.location.pathname !== '/user/login' && !redirect) {
+      history.replace({
+        pathname: '/user/login',
+        search: searchParams.toString(),
+      });
+    }
+  };
 
   const onMenuClick: MenuProps['onClick'] = (event) => {
     const { key } = event;
     if (key === 'logout') {
-      startTransition(() => {
-        setInitialState((s) => ({ ...s, currentUser: undefined }));
-      });
-      loginOut();
+      void handleLogout();
       return;
     }
     if (key === 'theme') {
@@ -100,3 +109,5 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
     </HeaderDropdown>
   );
 };
+
+export default AvatarDropdown;

@@ -21,6 +21,7 @@ import {
   VersionDropdown,
 } from '@/components';
 import { currentUser as queryCurrentUser } from '@/services/ant-design-pro/api';
+import { ensureCsrfToken } from './utils/csrf';
 import defaultSettings from '../config/defaultSettings';
 import { errorConfig, setRequestFeedback } from './requestErrorConfig';
 
@@ -47,6 +48,8 @@ export async function getInitialState(): Promise<{
   fetchUserInfo?: () => Promise<API.CurrentUser | undefined>;
   settingDrawerOpen?: boolean;
 }> {
+  // 预热 CSRF 令牌（写请求由请求拦截器自动携带）
+  void ensureCsrfToken();
   const fetchUserInfo = async () => {
     try {
       const msg = await queryCurrentUser({
@@ -112,7 +115,7 @@ export const layout: RunTimeLayoutConfig = ({
     },
     avatarProps: {
       src: initialState?.currentUser?.avatar,
-      title: 'ProUser',
+      title: initialState?.currentUser?.name || 'User',
       render: (_, avatarChildren) => (
         <AvatarDropdown>{avatarChildren}</AvatarDropdown>
       ),

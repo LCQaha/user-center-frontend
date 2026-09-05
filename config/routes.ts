@@ -57,11 +57,20 @@ export default [
     routes: [
       {
         path: '/admin',
-        redirect: '/admin/sub-page',
+        redirect: '/admin/users',
       },
       {
+        path: '/admin/users',
+        name: 'users',
+        icon: 'team',
+        component: './admin/users',
+      },
+      {
+        // 模板演示页暂不删除，先隐藏菜单（删除与否等产品评审）
         path: '/admin/sub-page',
         name: 'sub-page',
+        icon: 'smile',
+        hideInMenu: true,
         component: './Admin',
       },
     ],

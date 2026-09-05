@@ -1,115 +1,402 @@
 import type { Request, Response } from 'express';
-import { waitTime, defaultUser } from './utils';
-
-const { ANT_DESIGN_PRO_ONLY_DO_NOT_USE_IN_YOUR_PRODUCTION } = process.env;
+import {
+  fail,
+  findUser,
+  ok,
+  requireLogin,
+  setCurrentAccount,
+  users,
+} from './db';
+import type { MockRole } from './db';
+import { waitTime } from './utils';
 
 /**
- * 当前用户的权限，如果为空代表没登录
- * current user access， if is '', user need login
- * 如果是 pro 的预览，默认是有权限的
+ * User Center 用户域 mock 端点（登录态由内存库模拟 Session）。
+ * 契约与后端（usercenter-backend，Spring Security + BaseResponse）保持一致：
+ * 成功 code = 00000；业务失败返回 {code, message, data: null}。
  */
-let access = ANT_DESIGN_PRO_ONLY_DO_NOT_USE_IN_YOUR_PRODUCTION === 'site' ? 'admin' : '';
 
-const getAccess = () => {
-  return access;
+const safeGetString = (value: unknown): string | undefined => {
+  if (Array.isArray(value)) return String(value[0] ?? '');
+  if (typeof value === 'string') return value;
+  return undefined;
 };
 
-// 代码中会兼容本地 service mock 以及部署站点的静态数据
+const nowText = () => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(
+    d.getHours(),
+  )}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
 export default {
-  // 支持值为 Object 和 Array
-  'GET /api/currentUser': (_req: Request, res: Response) => {
-    if (!getAccess()) {
-      res.status(401).send({
-        code: 'A0201',
-        message: '请先登录！',
-        data: null,
-      });
-      return;
-    }
-    res.send({
-      code: '00000',
-      message: '成功',
-      data: {
-        ...defaultUser,
-        access: getAccess(),
-      },
-    });
+  // ---- CSRF（模拟后端令牌下发；mock 不做强制校验） ----
+  'GET /api/auth/csrf': (_req: Request, res: Response) => {
+    res.send(
+      ok({
+        headerName: 'X-CSRF-TOKEN',
+        parameterName: '_csrf',
+        token: `mock-${Date.now().toString(36)}`,
+      }),
+    );
   },
-  // GET POST 可省略
-  'GET /api/users': [
-    {
-      key: '1',
-      name: 'John Brown',
-      age: 32,
-      address: 'New York No. 1 Lake Park',
-    },
-    {
-      key: '2',
-      name: 'Jim Green',
-      age: 42,
-      address: 'London No. 1 Lake Park',
-    },
-    {
-      key: '3',
-      name: 'Joe Black',
-      age: 32,
-      address: 'Sidney No. 1 Lake Park',
-    },
-  ],
+
+  // ---- 登录 / 退出 / 当前用户 ----
   'POST /api/login/account': async (req: Request, res: Response) => {
-    const { password, username, type } = req.body;
-    await waitTime(2000);
-    if (password === 'ant.design' && username === 'admin') {
-      res.send({
-        code: '00000',
-        message: '成功',
-        data: {
-          status: 'ok',
-          type,
-          currentAuthority: 'admin',
-        },
-      });
-      access = 'admin';
+    await waitTime(300);
+    const { username, password, type } = req.body ?? {};
+    const account = safeGetString(username)?.trim() ?? '';
+    const pwd = safeGetString(password) ?? '';
+
+    const user = findUser(account);
+    if (!user || user.password !== pwd) {
+      res.send(fail('A0210', '账号或密码错误'));
       return;
     }
-    if (password === 'ant.design' && username === 'user') {
-      res.send({
-        code: '00000',
-        message: '成功',
-        data: {
-          status: 'ok',
-          type,
-          currentAuthority: 'user',
-        },
-      });
-      access = 'user';
+    if (user.status === 1) {
+      res.send(fail('A0202', '账号已被禁用'));
       return;
     }
-    if (type === 'mobile') {
-      res.send({
-        code: '00000',
-        message: '成功',
-        data: {
-          status: 'ok',
-          type,
-          currentAuthority: 'admin',
-        },
-      });
-      access = 'admin';
+    if (user.status === 2) {
+      res.send(fail('A0203', '账号已注销'));
       return;
     }
 
-    res.send({
-      code: 'A0210',
-      message: '账号或密码错误',
-      data: null,
+    user.lastLoginAt = nowText();
+    setCurrentAccount(user.userAccount);
+    res.send(
+      ok({
+        status: 'ok',
+        type: type === 'mobile' ? 'mobile' : 'account',
+        currentAuthority: user.role,
+      }),
+    );
+  },
+
+  'POST /api/login/outLogin': async (_req: Request, res: Response) => {
+    await waitTime(200);
+    setCurrentAccount(null);
+    res.send(ok(null));
+  },
+
+  'GET /api/currentUser': (_req: Request, res: Response) => {
+    const user = requireLogin();
+    if (!user) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    res.send(
+      ok({
+        userid: user.userAccount,
+        name: user.nickname,
+        avatar: user.avatarUrl,
+        access: user.role,
+      }),
+    );
+  },
+
+  // ---- 注册 ----
+  'POST /api/register': async (req: Request, res: Response) => {
+    await waitTime(300);
+    const { username, nickname, password, confirm } = req.body ?? {};
+    const customAccount = safeGetString(username)?.trim() ?? '';
+    const name = safeGetString(nickname)?.trim() ?? '';
+    const pwd = safeGetString(password) ?? '';
+    const confirmPwd = safeGetString(confirm) ?? '';
+
+    if (!name) {
+      res.send(fail('A0120', '昵称不能为空'));
+      return;
+    }
+    if (name.length > 30) {
+      res.send(fail('A0124', '昵称不能超过 30 个字符'));
+      return;
+    }
+    if (!pwd || pwd.length < 8) {
+      res.send(fail('A0121', '密码长度不能少于 8 位'));
+      return;
+    }
+    if (pwd !== confirmPwd) {
+      res.send(fail('A0123', '两次输入的密码不一致'));
+      return;
+    }
+
+    let account = customAccount;
+    if (account) {
+      if (findUser(account)) {
+        res.send(fail('A0111', '账号已存在'));
+        return;
+      }
+    } else {
+      const maxId = users.reduce((m, u) => Math.max(m, u.id), 0);
+      account = String(maxId + 100000);
+      // 极端情况：与已有账号撞号则顺延
+      while (findUser(account)) {
+        account = String(Number(account) + 1);
+      }
+    }
+
+    const id = Math.max(...users.map((u) => u.id)) + 1;
+    users.push({
+      id,
+      userAccount: account,
+      password: pwd,
+      nickname: name,
+      avatarUrl: `https://api.dicebear.com/9.x/notionists/svg?seed=${encodeURIComponent(
+        name,
+      )}`,
+      gender: 0,
+      role: 'user',
+      status: 0,
+      phone: null,
+      email: null,
+      createdAt: nowText(),
+      lastLoginAt: null,
     });
-    access = 'guest';
+
+    res.send(
+      ok({
+        status: 'ok',
+        type: 'account',
+        currentAuthority: 'guest',
+        username: account,
+      }),
+    );
   },
-  'POST /api/login/outLogin': (_req: Request, res: Response) => {
-    access = '';
-    res.send({ code: '00000', message: '成功', data: null });
+
+  // ---- 用户搜索（公开字段；userid 精确、nickname 模糊） ----
+  'GET /api/users/search': (req: Request, res: Response) => {
+    const userid = safeGetString(req.query.userid)?.trim() ?? '';
+    const nickname = safeGetString(req.query.nickname)?.trim() ?? '';
+    const current = Math.max(1, Number(req.query.current) || 1);
+    const pageSizeRaw = Number(req.query.pageSize) || 10;
+    const pageSize = Math.min(Math.max(1, pageSizeRaw), 20);
+
+    const filtered = users
+      .filter((u) => u.status !== 2)
+      .filter((u) => !userid || u.userAccount === userid)
+      .filter((u) => !nickname || u.nickname.includes(nickname))
+      .sort((a, b) => b.id - a.id);
+
+    const pageList = filtered.slice((current - 1) * pageSize, current * pageSize);
+    res.send(
+      ok({
+        list: pageList.map((u) => ({
+          userid: u.userAccount,
+          nickname: u.nickname,
+          avatarUrl: u.avatarUrl,
+        })),
+        total: filtered.length,
+      }),
+    );
   },
+
+  // ---- 个人资料 ----
+  'GET /api/account/profile': (req: Request, res: Response) => {
+    const user = requireLogin();
+    if (!user) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    res.send(
+      ok({
+        userid: user.userAccount,
+        name: user.nickname,
+        avatar: user.avatarUrl,
+        access: user.role,
+        gender: user.gender,
+        status: user.status,
+        phone: user.phone,
+        email: user.email,
+        createdAt: user.createdAt,
+        lastLoginAt: user.lastLoginAt,
+      }),
+    );
+  },
+
+  'PATCH /api/account/profile': async (req: Request, res: Response) => {
+    const user = requireLogin();
+    if (!user) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    await waitTime(200);
+    const { userid, nickname, gender, avatarUrl } = req.body ?? {};
+
+    let nextAccount = user.userAccount;
+    if (userid !== undefined) {
+      nextAccount = String(userid).trim();
+      if (
+        nextAccount !== user.userAccount &&
+        !/^[a-zA-Z][a-zA-Z0-9_]{3,19}$/.test(nextAccount)
+      ) {
+        res.send(fail('A0110', '账号格式错误'));
+        return;
+      }
+      if (
+        nextAccount !== user.userAccount &&
+        users.some((u) => u.userAccount === nextAccount && u.id !== user.id)
+      ) {
+        res.send(fail('A0111', '账号已存在'));
+        return;
+      }
+    }
+
+    let nextNickname = user.nickname;
+    if (nickname !== undefined) {
+      nextNickname = String(nickname).trim();
+      if (!nextNickname || nextNickname.length > 30) {
+        res.send(fail('A0001', '昵称不能为空且不能超过 30 个字符'));
+        return;
+      }
+    }
+    let nextGender = user.gender;
+    if (gender !== undefined) {
+      const g = Number(gender);
+      if (![0, 1, 2].includes(g)) {
+        res.send(fail('A0001', '性别取值不合法'));
+        return;
+      }
+      nextGender = g as 0 | 1 | 2;
+    }
+    let nextAvatarUrl = user.avatarUrl;
+    if (avatarUrl !== undefined) {
+      nextAvatarUrl = String(avatarUrl).trim();
+      if (
+        nextAvatarUrl &&
+        (!/^https?:\/\/.+/.test(nextAvatarUrl) || nextAvatarUrl.length > 500)
+      ) {
+        res.send(fail('A0001', '头像地址必须是合法的 http(s) URL'));
+        return;
+      }
+    }
+    user.userAccount = nextAccount;
+    user.nickname = nextNickname;
+    user.gender = nextGender;
+    user.avatarUrl = nextAvatarUrl;
+    setCurrentAccount(nextAccount);
+    res.send(ok(null));
+  },
+
+  // ---- 修改密码 ----
+  'POST /api/account/password': async (req: Request, res: Response) => {
+    const user = requireLogin();
+    if (!user) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    await waitTime(200);
+    const { oldPassword, newPassword, confirm } = req.body ?? {};
+    if (safeGetString(oldPassword) !== user.password) {
+      res.send(fail('A0310', '当前密码错误'));
+      return;
+    }
+    const pwd = safeGetString(newPassword) ?? '';
+    if (!pwd || pwd.length < 8) {
+      res.send(fail('A0121', '密码长度不能少于 8 位'));
+      return;
+    }
+    if (pwd !== safeGetString(confirm)) {
+      res.send(fail('A0123', '两次输入的密码不一致'));
+      return;
+    }
+    user.password = pwd;
+    res.send(ok(null));
+  },
+
+  // ---- 手机 / 邮箱绑定 ----
+  'POST /api/account/phone': async (req: Request, res: Response) => {
+    const user = requireLogin();
+    if (!user) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    await waitTime(200);
+    const phone = safeGetString(req.body?.phone)?.trim() ?? '';
+    if (!/^1\d{10}$/.test(phone)) {
+      res.send(fail('A0001', '手机号格式不正确'));
+      return;
+    }
+    if (users.some((u) => u.phone === phone && u.id !== user.id)) {
+      res.send(fail('A0001', '该手机号已被其他账号绑定'));
+      return;
+    }
+    user.phone = phone;
+    res.send(ok(null));
+  },
+
+  'DELETE /api/account/phone': async (_req: Request, res: Response) => {
+    const user = requireLogin();
+    if (!user) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    await waitTime(150);
+    user.phone = null;
+    res.send(ok(null));
+  },
+
+  'POST /api/account/email': async (req: Request, res: Response) => {
+    const user = requireLogin();
+    if (!user) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    await waitTime(200);
+    const email = safeGetString(req.body?.email)?.trim() ?? '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.send(fail('A0001', '邮箱格式不正确'));
+      return;
+    }
+    if (users.some((u) => u.email === email && u.id !== user.id)) {
+      res.send(fail('A0001', '该邮箱已被其他账号绑定'));
+      return;
+    }
+    user.email = email;
+    res.send(ok(null));
+  },
+
+  'DELETE /api/account/email': async (_req: Request, res: Response) => {
+    const user = requireLogin();
+    if (!user) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    await waitTime(150);
+    user.email = null;
+    res.send(ok(null));
+  },
+
+  // ---- 注销账号（需校验当前密码与确认词） ----
+  'DELETE /api/account': async (req: Request, res: Response) => {
+    const user = requireLogin();
+    if (!user) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    await waitTime(250);
+    const { password, confirmation } = req.body ?? {};
+    if (safeGetString(password) !== user.password) {
+      res.send(fail('A0310', '当前密码错误'));
+      return;
+    }
+    if (safeGetString(confirmation) !== 'DELETE') {
+      res.send(fail('A0301', '注销确认信息错误'));
+      return;
+    }
+    const index = users.findIndex((u) => u.id === user.id);
+    if (index >= 0) users.splice(index, 1);
+    setCurrentAccount(null);
+    res.send(ok(null));
+  },
+
+  // ---- 以下为模板演示保留端点 ----
+  'POST /api/login/captcha': async (_req: Request, res: Response) => {
+    await waitTime(2000);
+    res.json('captcha-xxx');
+  },
+
   'GET /api/500': (_req: Request, res: Response) => {
     res.status(500).send({
       timestamp: 1513932555104,
@@ -119,6 +406,7 @@ export default {
       path: '/base/category/list',
     });
   },
+
   'GET /api/404': (_req: Request, res: Response) => {
     res.status(404).send({
       timestamp: 1513932643431,
@@ -128,6 +416,7 @@ export default {
       path: '/base/category/list/2121212',
     });
   },
+
   'GET /api/403': (_req: Request, res: Response) => {
     res.status(403).send({
       timestamp: 1513932555104,
@@ -137,6 +426,7 @@ export default {
       path: '/base/category/list',
     });
   },
+
   'GET /api/401': (_req: Request, res: Response) => {
     res.status(401).send({
       timestamp: 1513932555104,
@@ -147,8 +437,95 @@ export default {
     });
   },
 
-  'GET /api/login/captcha': async (_req: Request, res: Response) => {
-    await waitTime(2000);
-    return res.json('captcha-xxx');
+  // ---- 管理端：用户管理列表（admin / super_admin 可见） ----
+  'GET /api/admin/users': (req: Request, res: Response) => {
+    const caller = requireLogin();
+    if (!caller) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    if (caller.role !== 'admin' && caller.role !== 'super_admin') {
+      res.send(fail('A0205', '当前账号无权访问该资源'));
+      return;
+    }
+
+    const userid = safeGetString(req.query.userid)?.trim() ?? '';
+    const nickname = safeGetString(req.query.nickname)?.trim() ?? '';
+    const role = safeGetString(req.query.role)?.trim() ?? '';
+    const status = safeGetString(req.query.status)?.trim() ?? '';
+    const current = Math.max(1, Number(req.query.current) || 1);
+    const pageSizeRaw = Number(req.query.pageSize) || 10;
+    const pageSize = Math.min(Math.max(1, pageSizeRaw), 20);
+
+    const filtered = users
+      .filter((u) => u.status !== 2)
+      .filter((u) => !userid || u.userAccount === userid)
+      .filter((u) => !nickname || u.nickname.includes(nickname))
+      .filter((u) => !role || u.role === role)
+      .filter((u) => !status || String(u.status) === status)
+      .sort((a, b) => b.id - a.id);
+
+    const pageList = filtered.slice((current - 1) * pageSize, current * pageSize);
+    res.send(
+      ok({
+        list: pageList.map((u) => ({
+          userid: u.userAccount,
+          nickname: u.nickname,
+          avatarUrl: u.avatarUrl,
+          gender: u.gender,
+          role: u.role,
+          status: u.status,
+          createdAt: u.createdAt,
+          lastLoginAt: u.lastLoginAt,
+        })),
+        total: filtered.length,
+      }),
+    );
+  },
+
+  // ---- 管理端：角色变更（仅 super_admin，user <-> admin） ----
+  'POST /api/admin/users/:userid/role': async (req: Request, res: Response) => {
+    const caller = requireLogin();
+    if (!caller) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    if (caller.role !== 'super_admin') {
+      res.send(fail('A0205', '当前账号无权访问该资源'));
+      return;
+    }
+
+    const targetAccount = safeGetString(req.params?.userid)?.trim() ?? '';
+    const nextRole = safeGetString(req.body?.role)?.trim() ?? '';
+    if (nextRole !== 'admin' && nextRole !== 'user') {
+      res.send(fail('A0001', '只能授予或撤销“管理员”角色'));
+      return;
+    }
+
+    const target = findUser(targetAccount);
+    if (!target || target.status === 2) {
+      res.send(fail('A0001', '目标用户不存在'));
+      return;
+    }
+    if (target.role === 'super_admin') {
+      res.send(fail('A0001', '不能修改超级管理员的角色'));
+      return;
+    }
+    if (targetAccount === caller.userAccount) {
+      res.send(fail('A0001', '不能修改自己的角色'));
+      return;
+    }
+    if (target.role === nextRole) {
+      res.send(
+        fail(
+          'A0001',
+          nextRole === 'admin' ? '该用户已是管理员' : '该用户已是普通用户',
+        ),
+      );
+      return;
+    }
+
+    target.role = nextRole as MockRole;
+    res.send(ok(null));
   },
 };
