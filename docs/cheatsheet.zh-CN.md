@@ -466,13 +466,18 @@ Umi 自动注册 mock，开发模式下生效。
 // File: config/proxy.ts
 export default {
   dev: {
-    '/api/': {
+    '/api': {
       target: 'http://localhost:8080',
       changeOrigin: true,
+      pathRewrite: { '^/api': '' },
     },
   },
 };
 ```
+
+浏览器始终请求 `/api/**`；开发代理转发时去掉 `/api`，因此后端控制器只声明
+`/login/account`、`/account/profile` 等无前缀路径。生产构建不包含开发代理，部署层
+必须配置同样的 `/api/** -> /**` 反向代理规则。
 
 > 💡 用 `MOCK=none` 启动可跳过 Mock，直接代理到后端：`npm run start:no-mock`。
 

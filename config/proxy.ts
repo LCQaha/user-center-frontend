@@ -1,6 +1,7 @@
 /**
  * @name 代理的配置
- * @see 在生产环境 代理是无法生效的，所以这里没有生产环境的配置
+ * @see 浏览器统一请求 /api/**，代理转发到后端时移除 /api 前缀。
+ *      生产环境不会加载本文件，部署层反向代理也必须应用相同的路径转换。
  * -------------------------------
  * The agent cannot take effect in the production environment
  * so there is no configuration of the production environment
@@ -11,9 +12,10 @@
  */
 export default {
   dev: {
-    '/api/': {
+    '/api': {
       target: 'http://localhost:8080',
       changeOrigin: true,
+      pathRewrite: { '^/api': '' },
     },
   },
   /**
@@ -21,16 +23,18 @@ export default {
    * @doc https://github.com/chimurai/http-proxy-middleware
    */
   test: {
-    // localhost:8000/api/** -> https://pro-api.ant-design-demo.workers.dev/api/**
-    '/api/': {
-      target: 'https://pro-api.ant-design-demo.workers.dev',
+    // 测试环境同样对接当前无 /api 前缀的后端。
+    '/api': {
+      target: 'http://localhost:8080',
       changeOrigin: true,
+      pathRewrite: { '^/api': '' },
     },
   },
   pre: {
-    '/api/': {
+    '/api': {
       target: 'your pre url',
       changeOrigin: true,
+      pathRewrite: { '^/api': '' },
     },
   },
 };

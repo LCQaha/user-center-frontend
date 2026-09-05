@@ -466,13 +466,19 @@ Umi auto-registers mocks, active in dev mode.
 // File: config/proxy.ts
 export default {
   dev: {
-    '/api/': {
+    '/api': {
       target: 'http://localhost:8080',
       changeOrigin: true,
+      pathRewrite: { '^/api': '' },
     },
   },
 };
 ```
+
+The browser always requests `/api/**`. The development proxy removes `/api` before
+forwarding, so backend controllers expose unprefixed paths such as `/login/account`
+and `/account/profile`. Production builds do not include the development proxy; the
+deployment reverse proxy must apply the same `/api/** -> /**` rewrite.
 
 > 💡 Use `MOCK=none` to skip mock and proxy to backend: `npm run start:no-mock`.
 
