@@ -1,6 +1,6 @@
 import { message, notification } from 'antd';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { errorConfig } from './requestErrorConfig';
+import { errorConfig, shouldResetSessionForCode } from './requestErrorConfig';
 
 vi.mock('antd', () => ({
   message: {
@@ -26,6 +26,13 @@ describe('requestErrorConfig', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('only resets the session for authentication and account-state errors', () => {
+    expect(shouldResetSessionForCode('A0201')).toBe(true);
+    expect(shouldResetSessionForCode('A0202')).toBe(true);
+    expect(shouldResetSessionForCode('A0205')).toBe(false);
+    expect(shouldResetSessionForCode('A0602')).toBe(false);
   });
 
   describe('errorThrower', () => {

@@ -2,7 +2,7 @@ import type { RequestOptions } from '@@/plugin-request/request';
 import type { RequestConfig } from '@umijs/max';
 import { getIntl } from '@umijs/max';
 import { message, notification } from 'antd';
-import { getCsrfToken } from './utils/csrf';
+import { clearCsrfToken, getCsrfToken } from './utils/csrf';
 
 type RequestFeedbackApi = {
   message: Pick<typeof message, 'error' | 'warning'>;
@@ -24,6 +24,22 @@ enum ErrorShowType {
   REDIRECT = 9,
 }
 const SUCCESS_CODE = '00000';
+const SESSION_INVALID_CODES = new Set(['A0201', 'A0202', 'A0203', 'A0204']);
+
+export const shouldResetSessionForCode = (code: string | number): boolean =>
+  SESSION_INVALID_CODES.has(String(code));
+
+const redirectToLogin = () => {
+  clearCsrfToken();
+  if (
+    typeof window === 'undefined' ||
+    window.location.pathname === '/user/login'
+  ) {
+    return;
+  }
+  const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  window.location.href = `/user/login?redirect=${encodeURIComponent(currentPath)}`;
+};
 
 const BUSINESS_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   A0001: '请求参数错误',
@@ -41,6 +57,12 @@ const BUSINESS_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   A0203: '账号已注销',
   A0204: '账号状态异常',
   A0210: '账号或密码错误',
+  A0601: '不能封禁或解封自己的账号',
+  A0602: '无权封禁或解封该账号',
+  A0603: '该账号已处于封禁状态',
+  A0604: '该账号没有生效中的封禁记录',
+  A0605: '封禁截止时间必须晚于当前时间',
+  A0606: '只能封禁正常状态的账号',
   A0301: '注销确认信息错误',
   A0310: '当前密码错误',
   B0001: '服务器执行异常，请稍后重试',
@@ -48,6 +70,8 @@ const BUSINESS_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   B0101: '用户保存失败，请稍后重试',
   B0201: '登录信息更新失败，请稍后重试',
   B0301: '账号注销失败，请稍后重试',
+  B0601: '用户封禁失败，请稍后重试',
+  B0602: '用户解封失败，请稍后重试',
   C0001: '第三方服务暂时不可用，请稍后重试',
 };
 
@@ -145,6 +169,10 @@ export const errorConfig: RequestConfig = {
         const errorInfo: BusinessErrorInfo | undefined = error.info;
         if (errorInfo) {
           const { message: errorMessage, code: errorCode } = errorInfo;
+          if (shouldResetSessionForCode(errorCode)) {
+            redirectToLogin();
+            return;
+          }
           switch (errorInfo.showType) {
             case ErrorShowType.SILENT:
               // do nothing
@@ -174,6 +202,13 @@ export const errorConfig: RequestConfig = {
         const responseData = error.response.data as
           | Partial<BaseResponseStructure>
           | undefined;
+        if (
+          responseData?.code &&
+          shouldResetSessionForCode(responseData.code)
+        ) {
+          redirectToLogin();
+          return;
+        }
         requestFeedback.message.error(
           responseData?.code
             ? getBusinessErrorMessage(responseData.code, responseData.message)

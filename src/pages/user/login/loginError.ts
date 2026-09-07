@@ -29,12 +29,25 @@ const getErrorPayload = (
 
 export const getLoginErrorMessage = (error: unknown): string => {
   const payload = getErrorPayload(error);
+  const code = payload?.code;
+  const banNotice = payload?.data;
+  if (code === 'A0202' && isRecord(banNotice)) {
+    const reason =
+      typeof banNotice.reason === 'string' ? banNotice.reason.trim() : '';
+    const endAt =
+      typeof banNotice.endAt === 'string' ? banNotice.endAt : undefined;
+    const permanent = banNotice.permanent === true || !endAt;
+    const period = permanent
+      ? '永久封禁'
+      : `封禁至 ${endAt?.replace('T', ' ')}`;
+    return `账号已被禁用${reason ? `：${reason}` : ''}（${period}）`;
+  }
+
   const backendMessage = payload?.message;
   if (typeof backendMessage === 'string' && backendMessage.trim()) {
     return backendMessage.trim();
   }
 
-  const code = payload?.code;
   if (typeof code === 'string' && LOGIN_ERROR_MESSAGES[code]) {
     return LOGIN_ERROR_MESSAGES[code];
   }

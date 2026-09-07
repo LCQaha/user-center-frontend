@@ -38,3 +38,30 @@ export interface BaseResponse<T> {
   message: string;
   data: T;
 }
+
+export interface BanUserRequest {
+  reason: string;
+  internalRemark?: string;
+  /** 本地时间 ISO 字符串；为空表示永久封禁。 */
+  endAt?: string;
+}
+
+export interface UnbanUserRequest {
+  reason: string;
+}
+
+export type BanRecordStatus = 'active' | 'revoked' | 'expired' | 'unknown';
+
+export interface AdminBanRecord {
+  id: number;
+  reason: string;
+  internalRemark: string | null;
+  startAt: string;
+  endAt: string | null;
+  recordStatus: BanRecordStatus;
+  operatorId: number;
+  revokedBy: number | null;
+  revokedReason: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}

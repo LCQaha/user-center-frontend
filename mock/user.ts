@@ -1,19 +1,21 @@
 import type { Request, Response } from 'express';
 import {
+  banRecords,
   fail,
   findUser,
+  nextBanRecordId,
   ok,
   requireLogin,
   setCurrentAccount,
   users,
 } from './db';
-import type { MockRole } from './db';
+import type { MockBanRecord, MockRole, MockUser } from './db';
 import { waitTime } from './utils';
 
 /**
  * User Center 用户域 mock 端点（登录态由内存库模拟 Session）。
  * 契约与后端（usercenter-backend，Spring Security + BaseResponse）保持一致：
- * 成功 code = 00000；业务失败返回 {code, message, data: null}。
+ * 成功 code = 00000；业务失败返回 {code, message, data}。
  */
 
 const safeGetString = (value: unknown): string | undefined => {
@@ -29,6 +31,31 @@ const nowText = () => {
     d.getHours(),
   )}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
+
+const nowIsoText = () => nowText().replace(' ', 'T');
+
+const findActiveBan = (userId: number): MockBanRecord | undefined =>
+  banRecords.find(
+    (record) => record.userId === userId && record.recordStatus === 'active',
+  );
+
+const expireBanIfNecessary = (user: MockUser): MockBanRecord | undefined => {
+  const activeBan = findActiveBan(user.id);
+  if (
+    activeBan?.endAt &&
+    new Date(activeBan.endAt).getTime() <= Date.now()
+  ) {
+    activeBan.recordStatus = 'expired';
+    user.status = 0;
+    return undefined;
+  }
+  return activeBan;
+};
+
+const canManageBan = (caller: MockUser, target: MockUser): boolean =>
+  caller.id !== target.id &&
+  target.role !== 'super_admin' &&
+  (caller.role === 'super_admin' || target.role === 'user');
 
 export default {
   // ---- CSRF（模拟后端令牌下发；mock 不做强制校验） ----
@@ -55,8 +82,22 @@ export default {
       return;
     }
     if (user.status === 1) {
-      res.send(fail('A0202', '账号已被禁用'));
-      return;
+      const activeBan = expireBanIfNecessary(user);
+      if (user.status === 1) {
+        res.send(
+          fail('A0202', '账号已被禁用',
+            activeBan
+              ? {
+                  reason: activeBan.reason,
+                  startAt: activeBan.startAt,
+                  endAt: activeBan.endAt,
+                  permanent: activeBan.endAt === null,
+                }
+              : null,
+          ),
+        );
+        return;
+      }
     }
     if (user.status === 2) {
       res.send(fail('A0203', '账号已注销'));
@@ -527,5 +568,132 @@ export default {
 
     target.role = nextRole as MockRole;
     res.send(ok(null));
+  },
+
+  // ---- 管理端：账号封禁、解封及审计记录 ----
+  'POST /api/admin/users/:userid/ban': async (req: Request, res: Response) => {
+    const caller = requireLogin();
+    if (!caller) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    if (caller.role !== 'admin' && caller.role !== 'super_admin') {
+      res.send(fail('A0205', '当前账号无权访问该资源'));
+      return;
+    }
+    const target = findUser(safeGetString(req.params?.userid)?.trim() ?? '');
+    if (!target) {
+      res.send(fail('A0502', '目标用户不存在'));
+      return;
+    }
+    if (!canManageBan(caller, target)) {
+      res.send(fail('A0602', '无权封禁或解封该账号'));
+      return;
+    }
+    const reason = safeGetString(req.body?.reason)?.trim() ?? '';
+    const internalRemark = safeGetString(req.body?.internalRemark)?.trim() || null;
+    const endAt = safeGetString(req.body?.endAt)?.trim() || null;
+    if (!reason) {
+      res.send(fail('A0001', '封禁原因不能为空'));
+      return;
+    }
+    if (endAt && new Date(endAt).getTime() <= Date.now()) {
+      res.send(fail('A0605', '封禁截止时间必须晚于当前时间'));
+      return;
+    }
+    expireBanIfNecessary(target);
+    if (findActiveBan(target.id)) {
+      res.send(fail('A0603', '该账号已处于封禁状态'));
+      return;
+    }
+    if (target.status !== 0) {
+      res.send(fail('A0606', '只能封禁正常状态的账号'));
+      return;
+    }
+
+    const startedAt = nowIsoText();
+    banRecords.push({
+      id: nextBanRecordId(),
+      userId: target.id,
+      reason,
+      internalRemark,
+      startAt: startedAt,
+      endAt,
+      recordStatus: 'active',
+      operatorId: caller.id,
+      revokedBy: null,
+      revokedReason: null,
+      revokedAt: null,
+      createdAt: startedAt,
+    });
+    target.status = 1;
+    res.send(ok(null));
+  },
+
+  'POST /api/admin/users/:userid/unban': async (req: Request, res: Response) => {
+    const caller = requireLogin();
+    if (!caller) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    if (caller.role !== 'admin' && caller.role !== 'super_admin') {
+      res.send(fail('A0205', '当前账号无权访问该资源'));
+      return;
+    }
+    const target = findUser(safeGetString(req.params?.userid)?.trim() ?? '');
+    if (!target) {
+      res.send(fail('A0502', '目标用户不存在'));
+      return;
+    }
+    if (!canManageBan(caller, target)) {
+      res.send(fail('A0602', '无权封禁或解封该账号'));
+      return;
+    }
+    const reason = safeGetString(req.body?.reason)?.trim() ?? '';
+    if (!reason) {
+      res.send(fail('A0001', '解封原因不能为空'));
+      return;
+    }
+    const activeBan = expireBanIfNecessary(target);
+    if (!activeBan) {
+      res.send(fail('A0604', '该账号没有生效中的封禁记录'));
+      return;
+    }
+    activeBan.recordStatus = 'revoked';
+    activeBan.revokedBy = caller.id;
+    activeBan.revokedReason = reason;
+    activeBan.revokedAt = nowIsoText();
+    target.status = 0;
+    res.send(ok(null));
+  },
+
+  'GET /api/admin/users/:userid/ban-records': (req: Request, res: Response) => {
+    const caller = requireLogin();
+    if (!caller) {
+      res.status(401).send(fail('A0201', '请先登录！'));
+      return;
+    }
+    if (caller.role !== 'admin' && caller.role !== 'super_admin') {
+      res.send(fail('A0205', '当前账号无权访问该资源'));
+      return;
+    }
+    const target = findUser(safeGetString(req.params?.userid)?.trim() ?? '');
+    if (!target) {
+      res.send(fail('A0502', '目标用户不存在'));
+      return;
+    }
+    if (!canManageBan(caller, target)) {
+      res.send(fail('A0602', '无权查看该账号的封禁记录'));
+      return;
+    }
+    expireBanIfNecessary(target);
+    res.send(
+      ok(
+        banRecords
+          .filter((record) => record.userId === target.id)
+          .sort((a, b) => b.id - a.id)
+          .map(({ userId: _userId, ...record }) => record),
+      ),
+    );
   },
 };

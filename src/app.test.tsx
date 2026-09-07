@@ -12,10 +12,20 @@ const mockHistory = {
 };
 
 const mockQueryCurrentUser = vi.fn();
+const mockRequest = vi.fn().mockResolvedValue({
+  code: '00000',
+  message: '成功',
+  data: {
+    headerName: 'X-CSRF-TOKEN',
+    parameterName: '_csrf',
+    token: 'test-token',
+  },
+});
 
 vi.mock('@umijs/max', () => ({
   history: mockHistory,
   Link: ({ children }: any) => children,
+  request: mockRequest,
 }));
 
 vi.mock('@/services/ant-design-pro/api', () => ({

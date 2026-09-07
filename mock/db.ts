@@ -26,6 +26,23 @@ export interface MockUser {
   lastLoginAt: string | null;
 }
 
+export type MockBanRecordStatus = 'active' | 'revoked' | 'expired';
+
+export interface MockBanRecord {
+  id: number;
+  userId: number;
+  reason: string;
+  internalRemark: string | null;
+  startAt: string;
+  endAt: string | null;
+  recordStatus: MockBanRecordStatus;
+  operatorId: number;
+  revokedBy: number | null;
+  revokedReason: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
 const diceBear = (seed: string) =>
   `https://api.dicebear.com/9.x/notionists/svg?seed=${encodeURIComponent(seed)}`;
 
@@ -154,6 +171,36 @@ export const users: MockUser[] = [
   }),
 ];
 
+let nextBanId = 2;
+const bannedExample = users.find((user) => user.userAccount === 'banned01');
+const superAdministrator = users.find((user) => user.role === 'super_admin');
+
+export const banRecords: MockBanRecord[] =
+  bannedExample && superAdministrator
+    ? [
+        {
+          id: 1,
+          userId: bannedExample.id,
+          reason: '多次发布违规内容',
+          internalRemark: '演示用永久封禁记录',
+          startAt: '2026-06-01T08:00:00',
+          endAt: null,
+          recordStatus: 'active',
+          operatorId: superAdministrator.id,
+          revokedBy: null,
+          revokedReason: null,
+          revokedAt: null,
+          createdAt: '2026-06-01T08:00:00',
+        },
+      ]
+    : [];
+
+export const nextBanRecordId = (): number => {
+  const id = nextBanId;
+  nextBanId += 1;
+  return id;
+};
+
 /** 当前登录账号（Session 的模拟）。 */
 let currentAccount: string | null = null;
 
@@ -178,10 +225,10 @@ export const requireLogin = (): MockUser | undefined => {
 /** 统一响应包装（与后端 BaseResponse 一致）。 */
 export const ok = <T>(data: T) => ({ code: '00000', message: '成功', data });
 
-export const fail = (code: string, message: string) => ({
+export const fail = <T = null>(code: string, message: string, data: T = null as T) => ({
   code,
   message,
-  data: null,
+  data,
 });
 
 // 本文件只提供数据与工具，不注册任何路由端点。
