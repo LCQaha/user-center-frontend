@@ -68,7 +68,7 @@ const Register: FC = () => {
         }}
         loading={submitting}
         logo={<img alt="logo" src="/logo.svg" />}
-        title="Ant Design"
+        title="User Center"
         subTitle="创建你的 User Center 账号"
         submitter={{
           searchConfig: {

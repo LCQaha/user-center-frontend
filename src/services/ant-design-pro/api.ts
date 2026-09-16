@@ -48,14 +48,6 @@ export async function outLogin(options?: { [key: string]: any }) {
   });
 }
 
-/** 此处后端没有提供注释 GET /api/notices */
-export async function getNotices(options?: { [key: string]: any }) {
-  return request<API.NoticeIconList>("/api/notices", {
-    method: "GET",
-    ...(options || {}),
-  });
-}
-
 /** 注册用户 使用密码注册用户，可选自定义账号；未提供时使用用户 ID + 100000 POST /api/register */
 export async function register(
   body: API.RegisterParams,
@@ -67,45 +59,6 @@ export async function register(
       "Content-Type": "application/json",
     },
     data: body,
-    ...(options || {}),
-  });
-}
-
-/** 获取规则列表 GET /api/rule */
-export async function rule(
-  // 叠加生成的Param类型 (非body参数swagger默认没有生成对象)
-  params: API.ruleParams,
-  options?: { [key: string]: any }
-) {
-  return request<API.RuleList>("/api/rule", {
-    method: "GET",
-    params: {
-      ...params,
-    },
-    ...(options || {}),
-  });
-}
-
-/** 新建规则 PUT /api/rule */
-export async function updateRule(options?: { [key: string]: any }) {
-  return request<API.RuleListItem>("/api/rule", {
-    method: "PUT",
-    ...(options || {}),
-  });
-}
-
-/** 新建规则 POST /api/rule */
-export async function addRule(options?: { [key: string]: any }) {
-  return request<API.RuleListItem>("/api/rule", {
-    method: "POST",
-    ...(options || {}),
-  });
-}
-
-/** 删除规则 DELETE /api/rule */
-export async function removeRule(options?: { [key: string]: any }) {
-  return request<Record<string, any>>("/api/rule", {
-    method: "DELETE",
     ...(options || {}),
   });
 }

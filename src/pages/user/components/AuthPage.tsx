@@ -1,8 +1,8 @@
 import { Helmet, SelectLang } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import { createStyles } from 'antd-style';
-import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Footer } from '@/components';
 import {
   ensureCsrfToken,
@@ -29,9 +29,8 @@ const useStyles = createStyles(({ token }) => ({
     flexDirection: 'column',
     height: '100vh',
     overflow: 'auto',
-    backgroundImage:
-      "url('https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/V-_oS6r-i7wAAAAAAAAAAAAAFl94AQBr')",
-    backgroundSize: '100% 100%',
+    background:
+      'radial-gradient(circle at 80% 10%, rgba(22, 119, 255, 0.18), transparent 32%), linear-gradient(145deg, #f7faff, #eef4ff)',
   },
   bannerWrap: {
     width: 'min(560px, 86vw)',
@@ -79,7 +78,7 @@ const AuthPage = ({ children, pageTitle }: AuthPageProps) => {
           <Alert
             showIcon
             type="error"
-            message={BACKEND_DOWN_COPY.title}
+            title={BACKEND_DOWN_COPY.title}
             description={BACKEND_DOWN_COPY.description}
             action={
               <Button size="small" onClick={() => void handleRetry()}>

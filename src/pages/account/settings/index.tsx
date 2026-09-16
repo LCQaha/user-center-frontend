@@ -3,11 +3,10 @@ import { Menu } from 'antd';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import BaseView from './components/base';
 import BindingView from './components/binding';
-import NotificationView from './components/notification';
 import SecurityView from './components/security';
 import useStyles from './style.style';
 
-type SettingsStateKeys = 'base' | 'security' | 'binding' | 'notification';
+type SettingsStateKeys = 'base' | 'security' | 'binding';
 type SettingsState = {
   mode: 'inline' | 'horizontal';
   selectKey: SettingsStateKeys;
@@ -17,7 +16,6 @@ const menuMap: Record<string, React.ReactNode> = {
   base: '基本资料',
   security: '安全设置',
   binding: '账号绑定',
-  notification: '新消息通知',
 };
 const menuItems = Object.keys(menuMap).map((item) => ({
   key: item,
@@ -34,8 +32,6 @@ const SettingsContent: React.FC<{ selectKey: SettingsStateKeys }> = ({
       return <SecurityView />;
     case 'binding':
       return <BindingView />;
-    case 'notification':
-      return <NotificationView />;
     default:
       return null;
   }

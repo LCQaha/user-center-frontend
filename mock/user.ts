@@ -432,52 +432,6 @@ export default {
     res.send(ok(null));
   },
 
-  // ---- 以下为模板演示保留端点 ----
-  'POST /api/login/captcha': async (_req: Request, res: Response) => {
-    await waitTime(2000);
-    res.json('captcha-xxx');
-  },
-
-  'GET /api/500': (_req: Request, res: Response) => {
-    res.status(500).send({
-      timestamp: 1513932555104,
-      status: 500,
-      error: 'error',
-      message: 'error',
-      path: '/base/category/list',
-    });
-  },
-
-  'GET /api/404': (_req: Request, res: Response) => {
-    res.status(404).send({
-      timestamp: 1513932643431,
-      status: 404,
-      error: 'Not Found',
-      message: 'No message available',
-      path: '/base/category/list/2121212',
-    });
-  },
-
-  'GET /api/403': (_req: Request, res: Response) => {
-    res.status(403).send({
-      timestamp: 1513932555104,
-      status: 403,
-      error: 'Forbidden',
-      message: 'Forbidden',
-      path: '/base/category/list',
-    });
-  },
-
-  'GET /api/401': (_req: Request, res: Response) => {
-    res.status(401).send({
-      timestamp: 1513932555104,
-      status: 401,
-      error: 'Unauthorized',
-      message: 'Unauthorized',
-      path: '/base/category/list',
-    });
-  },
-
   // ---- 管理端：用户管理列表（admin / super_admin 可见） ----
   'GET /api/admin/users': (req: Request, res: Response) => {
     const caller = requireLogin();

@@ -8,52 +8,6 @@ import { changePassword } from '../service';
 
 type Unpacked<T> = T extends (infer U)[] ? U : T;
 
-const passwordStrength = {
-  strong: <span className="strong">强</span>,
-  medium: <span className="medium">中</span>,
-  weak: <span className="weak">弱 Weak</span>,
-};
-
-/** 模板占位项：手机 / 密保 / 邮箱 / MFA（暂无后端能力，按钮未接线）。 */
-const placeholderSecurityData = [
-  {
-    title: '密保手机',
-    description: `已绑定手机：138****8293`,
-    actions: [
-      <Button key="Modify" type="link">
-        修改
-      </Button>,
-    ],
-  },
-  {
-    title: '密保问题',
-    description: '未设置密保问题，密保问题可有效保护账户安全',
-    actions: [
-      <Button key="Set" type="link">
-        设置
-      </Button>,
-    ],
-  },
-  {
-    title: '备用邮箱',
-    description: `已绑定邮箱：ant***sign.com`,
-    actions: [
-      <Button key="Modify" type="link">
-        修改
-      </Button>,
-    ],
-  },
-  {
-    title: 'MFA 设备',
-    description: '未绑定 MFA 设备，绑定后，可以进行二次确认',
-    actions: [
-      <Button key="bind" type="link">
-        绑定
-      </Button>,
-    ],
-  },
-];
-
 interface ChangePasswordForm {
   oldPassword: string;
   newPassword: string;
@@ -127,12 +81,7 @@ const SecurityView: React.FC = () => {
   const data = [
     {
       title: '账户密码',
-      description: (
-        <>
-          当前密码强度：
-          {passwordStrength.strong}
-        </>
-      ),
+      description: '验证当前密码后设置新密码',
       actions: [
         <Button
           key="change-password"
@@ -143,7 +92,6 @@ const SecurityView: React.FC = () => {
         </Button>,
       ],
     },
-    ...placeholderSecurityData,
     {
       title: '永久注销账号',
       description: '删除账号及其关联数据，此操作不可撤销',

@@ -1,8 +1,8 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { LoginForm, ProFormText } from '@ant-design/pro-components';
-import { FormattedMessage, history, useIntl, useModel } from '@umijs/max';
+import { FormattedMessage, history, useIntl } from '@umijs/max';
 import { App, Button } from 'antd';
-import React, { startTransition } from 'react';
+import React from 'react';
 import { login } from '@/services/ant-design-pro/api';
 import {
   clearCsrfToken,
@@ -32,21 +32,8 @@ const getSafeRedirectUrl = (redirect: string | null): string => {
 };
 
 const Login: React.FC = () => {
-  const { initialState, setInitialState } = useModel('@@initialState');
   const { message } = App.useApp();
   const intl = useIntl();
-
-  const fetchUserInfo = async () => {
-    const userInfo = await initialState?.fetchUserInfo?.();
-    if (userInfo) {
-      startTransition(() => {
-        setInitialState((s) => ({
-          ...s,
-          currentUser: userInfo,
-        }));
-      });
-    }
-  };
 
   const handleSubmit = async (values: API.LoginParams) => {
     try {
@@ -67,9 +54,9 @@ const Login: React.FC = () => {
           defaultMessage: '登录成功！',
         });
         message.success(defaultLoginSuccessMessage);
-        await fetchUserInfo();
         const urlParams = new URLSearchParams(history.location.search);
         const redirectUrl = getSafeRedirectUrl(urlParams.get('redirect'));
+        // 跳转后的应用初始化会查询一次 currentUser；跳转前不再重复预取。
         window.location.href = redirectUrl;
         return;
       }
@@ -99,10 +86,8 @@ const Login: React.FC = () => {
           maxWidth: '75vw',
         }}
         logo={<img alt="logo" src="/logo.svg" />}
-        title="Ant Design"
-        subTitle={intl.formatMessage({
-          id: 'pages.layouts.userLayout.title',
-        })}
+        title="User Center"
+        subTitle="账户与权限管理"
         actions={[
           <span key="register-prompt">还没有账号？</span>,
           <Button

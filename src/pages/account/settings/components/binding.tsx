@@ -2,6 +2,8 @@ import { MailOutlined, MobileOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Input, List, Modal, Popconfirm, Typography } from 'antd';
 import React, { useState } from 'react';
+import { ensureCsrfToken } from '@/utils/csrf';
+import { formatTime, maskEmail, maskPhone } from '@/utils/userMeta';
 import {
   bindEmail,
   bindPhone,
@@ -9,8 +11,6 @@ import {
   unbindEmail,
   unbindPhone,
 } from '../service';
-import { ensureCsrfToken } from '@/utils/csrf';
-import { formatTime, maskEmail, maskPhone } from '@/utils/userMeta';
 
 const PROFILE_KEY = ['account-profile'];
 
@@ -93,7 +93,11 @@ const BindingView: React.FC = () => {
         : '当前未绑定手机号',
       actions: profile?.phone
         ? [
-            <Button key="modify" type="link" onClick={() => openBindModal('phone')}>
+            <Button
+              key="modify"
+              type="link"
+              onClick={() => openBindModal('phone')}
+            >
               更换
             </Button>,
             <Popconfirm
@@ -107,7 +111,11 @@ const BindingView: React.FC = () => {
             </Popconfirm>,
           ]
         : [
-            <Button key="bind" type="link" onClick={() => openBindModal('phone')}>
+            <Button
+              key="bind"
+              type="link"
+              onClick={() => openBindModal('phone')}
+            >
               绑定
             </Button>,
           ],
@@ -121,7 +129,11 @@ const BindingView: React.FC = () => {
         : '当前未绑定邮箱',
       actions: profile?.email
         ? [
-            <Button key="modify" type="link" onClick={() => openBindModal('email')}>
+            <Button
+              key="modify"
+              type="link"
+              onClick={() => openBindModal('email')}
+            >
               更换
             </Button>,
             <Popconfirm
@@ -135,7 +147,11 @@ const BindingView: React.FC = () => {
             </Popconfirm>,
           ]
         : [
-            <Button key="bind" type="link" onClick={() => openBindModal('email')}>
+            <Button
+              key="bind"
+              type="link"
+              onClick={() => openBindModal('email')}
+            >
               绑定
             </Button>,
           ],
@@ -145,8 +161,10 @@ const BindingView: React.FC = () => {
   return (
     <>
       <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
-        绑定手机号 / 邮箱后可用于找回密码与生成 Gravatar 头像
-        {profile?.createdAt ? `（账号注册于 ${formatTime(profile.createdAt)}）` : ''}
+        手机号和邮箱作为账户联系方式；邮箱也可用于生成 Gravatar 头像
+        {profile?.createdAt
+          ? `（账号注册于 ${formatTime(profile.createdAt)}）`
+          : ''}
       </Typography.Paragraph>
       <List
         loading={isLoading}
@@ -182,7 +200,7 @@ const BindingView: React.FC = () => {
           onPressEnter={handleBind}
         />
         <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
-          演示阶段直接绑定，不做短信 / 邮件验证码校验。
+          当前版本直接保存联系方式，不发送短信或邮件验证码。
         </Typography.Paragraph>
       </Modal>
     </>
