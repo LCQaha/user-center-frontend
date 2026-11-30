@@ -23,6 +23,7 @@ import { currentUser as queryCurrentUser } from '@/services/ant-design-pro/api';
 import defaultSettings from '../config/defaultSettings';
 import { errorConfig, setRequestFeedback } from './requestErrorConfig';
 import { ensureCsrfToken } from './utils/csrf';
+import { redirectToLogin } from './utils/sessionRedirect';
 
 const isDev = process.env.NODE_ENV === 'development';
 const loginPath = '/user/login';
@@ -47,19 +48,14 @@ export async function getInitialState(): Promise<{
   fetchUserInfo?: () => Promise<API.CurrentUser | undefined>;
   settingDrawerOpen?: boolean;
 }> {
-  // 预热 CSRF 令牌（写请求由请求拦截器自动携带）
-  void ensureCsrfToken();
   const fetchUserInfo = async () => {
     try {
       const msg = await queryCurrentUser({
         skipErrorHandler: true,
       });
       return msg.data;
-    } catch (_error) {
-      const { pathname, search, hash } = history.location;
-      history.replace(
-        `${loginPath}?redirect=${encodeURIComponent(pathname + search + hash)}`,
-      );
+    } catch (error) {
+      redirectToLogin(error);
     }
     return undefined;
   };
@@ -70,7 +66,9 @@ export async function getInitialState(): Promise<{
       location.pathname,
     )
   ) {
+    // 先用原会话查询身份，避免匿名 CSRF 预热先换掉已下线的 Cookie。
     const currentUser = await fetchUserInfo();
+    void ensureCsrfToken();
     return {
       fetchUserInfo,
       currentUser,
@@ -78,6 +76,7 @@ export async function getInitialState(): Promise<{
       settingDrawerOpen: false,
     };
   }
+  void ensureCsrfToken();
   return {
     fetchUserInfo,
     settings: defaultSettings as Partial<LayoutSettings>,

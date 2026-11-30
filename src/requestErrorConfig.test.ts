@@ -1,6 +1,7 @@
 import { message, notification } from 'antd';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { errorConfig, shouldResetSessionForCode } from './requestErrorConfig';
+import { sessionNotice } from './utils/sessionRedirect';
 
 vi.mock('antd', () => ({
   message: {
@@ -12,7 +13,13 @@ vi.mock('antd', () => ({
   },
 }));
 
+const mockHistory = vi.hoisted(() => ({
+  location: { pathname: '/welcome', search: '', hash: '' },
+  replace: vi.fn(),
+}));
+
 vi.mock('@umijs/max', () => ({
+  history: mockHistory,
   getIntl: vi.fn(() => ({
     formatMessage: vi.fn(({ defaultMessage }) => defaultMessage),
   })),
@@ -26,11 +33,14 @@ describe('requestErrorConfig', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(window.location, 'reload').mockImplementation(() => {});
+    mockHistory.location = { pathname: '/welcome', search: '', hash: '' };
   });
 
   it('only resets the session for authentication and account-state errors', () => {
     expect(shouldResetSessionForCode('A0201')).toBe(true);
     expect(shouldResetSessionForCode('A0202')).toBe(true);
+    expect(shouldResetSessionForCode('A0207')).toBe(true);
     expect(shouldResetSessionForCode('A0205')).toBe(false);
     expect(shouldResetSessionForCode('A0602')).toBe(false);
   });
@@ -205,6 +215,45 @@ describe('requestErrorConfig', () => {
       errorHandler(error, {});
 
       expect(message.error).toHaveBeenCalledWith('Unknown error type');
+    });
+
+    it.each([
+      {
+        error: { response: { status: 401, data: { code: 'A0207' } } },
+        code: 'A0207',
+        notice: '登录设备数已达上限，此会话已下线',
+      },
+      {
+        error: { name: 'BizError', info: { code: 'A0202' } },
+        code: 'A0202',
+        notice: '账号已被禁用',
+      },
+    ])('forwards the $code notice to the login page', ({
+      error,
+      code,
+      notice,
+    }) => {
+      errorHandler(Object.assign(new Error(), error), {});
+      expect(mockHistory.replace).toHaveBeenCalledWith(
+        `/user/login?redirect=%2Fwelcome&sessionReason=${code}`,
+      );
+      expect(sessionNotice(code)).toBe(notice);
+      expect(message.error).not.toHaveBeenCalled();
+    });
+
+    it('preserves the reason when a later request also fails on the login route', () => {
+      mockHistory.location = {
+        pathname: '/user/login',
+        search: '?redirect=%2Fwelcome&sessionReason=A0207',
+        hash: '',
+      };
+      const error = Object.assign(new Error(), {
+        response: { status: 401, data: { code: 'A0201' } },
+      });
+      errorHandler(error, {});
+      expect(mockHistory.replace).not.toHaveBeenCalled();
+      expect(message.error).not.toHaveBeenCalled();
+      expect(window.location.reload).not.toHaveBeenCalled();
     });
 
     it('should handle axios response error', () => {

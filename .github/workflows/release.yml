@@ -1,0 +1,50 @@
+name: Release frontend
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.9.0'
+          cache: npm
+      - name: Check release version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "v$version" = "$GITHUB_REF_NAME"
+          test "$version" = "$(node -p "require('./package-lock.json').packages[''].version")"
+      - name: Install and test
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npx --no-install antd lint ./src
+          npm test
+      - name: Build static site
+        env:
+          PUBLIC_PATH: /
+        run: |
+          npm run build
+          test -s dist/index.html
+          test -s dist/asset-manifest.json
+          tar -czf "usercenter-frontend-${GITHUB_REF_NAME#v}.tgz" -C dist .
+      - name: Publish static site archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            --generate-notes "usercenter-frontend-${GITHUB_REF_NAME#v}.tgz"

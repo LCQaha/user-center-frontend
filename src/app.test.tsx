@@ -102,6 +102,19 @@ describe('app getInitialState', () => {
     expect(state.currentUser).toBeUndefined();
   });
 
+  it('keeps the device-limit reason when the initial session check redirects', async () => {
+    const { getInitialState } = await import('./app');
+    mockQueryCurrentUser.mockRejectedValue({
+      response: { status: 401, data: { code: 'A0207' } },
+    });
+
+    await getInitialState();
+
+    expect(mockReplace).toHaveBeenCalledWith(
+      '/user/login?redirect=%2Fwelcome&sessionReason=A0207',
+    );
+  });
+
   it('should not fetch currentUser on login page', async () => {
     const { getInitialState } = await import('./app');
     mockHistory.location = {

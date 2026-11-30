@@ -1,7 +1,7 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { LoginForm, ProFormText } from '@ant-design/pro-components';
-import { FormattedMessage, history, useIntl } from '@umijs/max';
-import { App, Button } from 'antd';
+import { FormattedMessage, history, useIntl, useLocation } from '@umijs/max';
+import { Alert, App, Button } from 'antd';
 import React from 'react';
 import { login } from '@/services/ant-design-pro/api';
 import {
@@ -10,6 +10,7 @@ import {
   markBackendUnreachable,
 } from '@/utils/csrf';
 import { isBackendUnreachableError } from '@/utils/requestError';
+import { sessionNotice } from '@/utils/sessionRedirect';
 import AuthPage from '../components/AuthPage';
 import { showLoginError } from './loginError';
 
@@ -34,6 +35,10 @@ const getSafeRedirectUrl = (redirect: string | null): string => {
 const Login: React.FC = () => {
   const { message } = App.useApp();
   const intl = useIntl();
+  const { search } = useLocation();
+  const notice = sessionNotice(
+    new URLSearchParams(search).get('sessionReason'),
+  );
 
   const handleSubmit = async (values: API.LoginParams) => {
     try {
@@ -57,7 +62,8 @@ const Login: React.FC = () => {
         const urlParams = new URLSearchParams(history.location.search);
         const redirectUrl = getSafeRedirectUrl(urlParams.get('redirect'));
         // 跳转后的应用初始化会查询一次 currentUser；跳转前不再重复预取。
-        window.location.href = redirectUrl;
+        history.replace(redirectUrl);
+        window.location.reload();
         return;
       }
 
@@ -105,6 +111,7 @@ const Login: React.FC = () => {
           await handleSubmit(values as API.LoginParams);
         }}
       >
+        {notice && <Alert type="warning" showIcon title={notice} />}
         <ProFormText
           name="username"
           fieldProps={{

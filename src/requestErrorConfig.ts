@@ -2,7 +2,8 @@ import type { RequestOptions } from '@@/plugin-request/request';
 import type { RequestConfig } from '@umijs/max';
 import { getIntl } from '@umijs/max';
 import { message, notification } from 'antd';
-import { clearCsrfToken, getCsrfToken } from './utils/csrf';
+import { getCsrfToken } from './utils/csrf';
+import { redirectToLogin, sessionNotice } from './utils/sessionRedirect';
 
 type RequestFeedbackApi = {
   message: Pick<typeof message, 'error' | 'warning'>;
@@ -24,22 +25,16 @@ enum ErrorShowType {
   REDIRECT = 9,
 }
 const SUCCESS_CODE = '00000';
-const SESSION_INVALID_CODES = new Set(['A0201', 'A0202', 'A0203', 'A0204']);
+const SESSION_INVALID_CODES = new Set([
+  'A0201',
+  'A0202',
+  'A0203',
+  'A0204',
+  'A0207',
+]);
 
 export const shouldResetSessionForCode = (code: string | number): boolean =>
   SESSION_INVALID_CODES.has(String(code));
-
-const redirectToLogin = () => {
-  clearCsrfToken();
-  if (
-    typeof window === 'undefined' ||
-    window.location.pathname === '/user/login'
-  ) {
-    return;
-  }
-  const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  window.location.href = `/user/login?redirect=${encodeURIComponent(currentPath)}`;
-};
 
 const BUSINESS_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   A0001: '请求参数错误',
@@ -53,7 +48,6 @@ const BUSINESS_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   A0123: '两次输入的密码不一致',
   A0124: '昵称不能超过 30 个字符',
   A0201: '请先登录',
-  A0202: '账号已被禁用',
   A0203: '账号已注销',
   A0204: '账号状态异常',
   A0210: '账号或密码错误',
@@ -82,7 +76,11 @@ const getBusinessErrorMessage = (
   const normalizedMessage = backendMessage?.trim();
   if (normalizedMessage) return normalizedMessage;
 
-  return BUSINESS_ERROR_MESSAGES[String(code)] || '请求失败，请稍后重试';
+  return (
+    sessionNotice(code) ||
+    BUSINESS_ERROR_MESSAGES[String(code)] ||
+    '请求失败，请稍后重试'
+  );
 };
 
 const getHttpErrorMessage = (status: number) => {
@@ -170,7 +168,7 @@ export const errorConfig: RequestConfig = {
         if (errorInfo) {
           const { message: errorMessage, code: errorCode } = errorInfo;
           if (shouldResetSessionForCode(errorCode)) {
-            redirectToLogin();
+            redirectToLogin(error, true);
             return;
           }
           switch (errorInfo.showType) {
@@ -206,7 +204,7 @@ export const errorConfig: RequestConfig = {
           responseData?.code &&
           shouldResetSessionForCode(responseData.code)
         ) {
-          redirectToLogin();
+          redirectToLogin(error, true);
           return;
         }
         requestFeedback.message.error(
