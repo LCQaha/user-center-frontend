@@ -1,6 +1,6 @@
 {
   "name": "usercenter-web",
-  "version": "1.0.1",
+  "version": "1.0.3",
   "private": true,
   "description": "User center web application",
   "scripts": {
