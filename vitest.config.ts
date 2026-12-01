@@ -5,6 +5,11 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': join(__dirname, 'src'),
+      // Use ProForm's ESM build so Vite resolves its antd locale imports.
+      '@ant-design/pro-components': join(
+        __dirname,
+        'node_modules/@ant-design/pro-components/es/index.js',
+      ),
       '@root': join(__dirname),
       '@@': join(__dirname, 'src', '.umi'),
     },

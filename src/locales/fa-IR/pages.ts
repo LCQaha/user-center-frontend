@@ -1,7 +1,9 @@
 export default {
+  'pages.login.forgotPassword': 'فراموشی رمز عبور',
   'pages.login.success': 'ورود موفق!',
-  'pages.login.username.placeholder': 'نام کاربری: مدیر یا کاربر',
-  'pages.login.username.required': 'لطفا نام کاربری خود را وارد کنید!',
+  'pages.login.username.placeholder': 'نام کاربری یا نشانی ایمیل',
+  'pages.login.username.required':
+    'نام کاربری یا نشانی ایمیل خود را وارد کنید.',
   'pages.login.password.placeholder': 'رمز عبور: ant.design',
   'pages.login.password.required': 'لطفاً رمز ورود خود را وارد کنید!',
   'pages.login.registerAccount': 'ثبت نام',

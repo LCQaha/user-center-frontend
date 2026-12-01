@@ -16,6 +16,10 @@ export default [
         redirect: '/user/login',
       },
       {
+        path: '/user/forgot-password',
+        component: './user/forgot-password',
+      },
+      {
         path: '/user/register-result',
         name: 'register-result',
         icon: 'checkCircle',

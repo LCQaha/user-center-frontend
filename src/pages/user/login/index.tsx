@@ -95,6 +95,16 @@ const Login: React.FC = () => {
         title="User Center"
         subTitle="账户与权限管理"
         actions={[
+          <Button
+            key="forgot"
+            type="link"
+            onClick={() => history.push('/user/forgot-password')}
+          >
+            <FormattedMessage
+              id="pages.login.forgotPassword"
+              defaultMessage="忘记密码"
+            />
+          </Button>,
           <span key="register-prompt">还没有账号？</span>,
           <Button
             key="register"
@@ -121,7 +131,7 @@ const Login: React.FC = () => {
           }}
           placeholder={intl.formatMessage({
             id: 'pages.login.username.placeholder',
-            defaultMessage: '请输入账号',
+            defaultMessage: '请输入账号或邮箱',
           })}
           rules={[
             {
@@ -129,7 +139,7 @@ const Login: React.FC = () => {
               message: (
                 <FormattedMessage
                   id="pages.login.username.required"
-                  defaultMessage="请输入账号！"
+                  defaultMessage="请输入账号或邮箱"
                 />
               ),
             },

@@ -22,7 +22,7 @@ const featureCards = [
   {
     title: '联系方式',
     description:
-      '支持手机号与邮箱的绑定、更换和解绑，邮箱可用于生成 Gravatar 头像。',
+      '绑定邮箱可用于密码登录、找回密码和生成 Gravatar 头像。更换时需验证当前密码和新邮箱。',
     icon: <ApiOutlined />,
   },
   {

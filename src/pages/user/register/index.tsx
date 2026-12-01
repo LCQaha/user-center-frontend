@@ -2,12 +2,26 @@ import { LockOutlined, SmileOutlined, UserOutlined } from '@ant-design/icons';
 import { LoginForm, ProFormText } from '@ant-design/pro-components';
 import { useMutation } from '@tanstack/react-query';
 import { history, useIntl } from '@umijs/max';
-import { App, Button } from 'antd';
+import { App, Button, Form } from 'antd';
 import type { FC } from 'react';
-import { register as registerUser } from '@/services/ant-design-pro/api';
+import {
+  issueForSubmission,
+  showRejectedCode,
+} from '@/components/EmailVerification/codeFieldErrors';
+import EmailCodeFields from '@/components/EmailVerification/EmailCodeFields';
+import {
+  normalizeEmail,
+  useEmailCode,
+} from '@/components/EmailVerification/useEmailCode';
+import {
+  register as registerUser,
+  sendRegistrationEmailCode,
+} from '@/services/ant-design-pro/api';
 import { ensureCsrfToken, markBackendUnreachable } from '@/utils/csrf';
 import { isBackendUnreachableError } from '@/utils/requestError';
 import AuthPage from '../components/AuthPage';
+
+type RegisterForm = Omit<API.RegisterParams, 'issueId'>;
 
 const ACCOUNT_PATTERN = /^[a-zA-Z][a-zA-Z0-9_]{3,19}$/;
 const MAX_PASSWORD_BYTES = 72;
@@ -16,6 +30,9 @@ const MAX_NICKNAME_LENGTH = 30;
 const Register: FC = () => {
   const { message } = App.useApp();
   const intl = useIntl();
+  const [form] = Form.useForm<RegisterForm>();
+  const email = normalizeEmail(Form.useWatch('email', form));
+  const verification = useEmailCode(email, sendRegistrationEmailCode);
 
   const { isPending: submitting, mutateAsync: submitRegistration } =
     useMutation({
@@ -51,7 +68,11 @@ const Register: FC = () => {
         defaultMessage: '注册页',
       })}
     >
-      <LoginForm<API.RegisterParams>
+      <LoginForm<RegisterForm>
+        form={form}
+        onValuesChange={(changed) => {
+          if ('email' in changed) form.setFieldValue('code', undefined);
+        }}
         actions={[
           <span key="login-prompt">已有账号？</span>,
           <Button
@@ -71,17 +92,24 @@ const Register: FC = () => {
         title="User Center"
         subTitle="创建你的 User Center 账号"
         submitter={{
+          submitButtonProps: { disabled: verification.sending },
           searchConfig: {
             submitText: '注册',
           },
         }}
         onFinish={async (values) => {
           try {
-            const response = await submitRegistration(values);
+            const recipient = normalizeEmail(values.email);
+            const issueId = issueForSubmission(form, verification, recipient);
+            if (!issueId) return false;
+            const response = await submitRegistration({
+              ...values,
+              email: recipient,
+              issueId,
+            });
             return response.code === '00000' && response.data?.status === 'ok';
           } catch (error) {
-            // 具体失败原因由全局请求拦截器统一提示；
-            // 后端未启动/网关超时等场景，AuthPage 顶部横幅会持续展示。
+            showRejectedCode(form, error);
             if (isBackendUnreachableError(error)) {
               markBackendUnreachable();
             }
@@ -137,6 +165,7 @@ const Register: FC = () => {
             },
           ]}
         />
+        <EmailCodeFields verification={verification} disabled={submitting} />
         <ProFormText.Password
           fieldProps={{
             autoComplete: 'new-password',

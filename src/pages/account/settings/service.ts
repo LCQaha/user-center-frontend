@@ -46,17 +46,3 @@ export async function bindPhone(phone: string): Promise<BaseResponse<null>> {
 export async function unbindPhone(): Promise<BaseResponse<null>> {
   return request('/api/account/phone', { method: 'DELETE' });
 }
-
-/** 绑定邮箱。POST /api/account/email */
-export async function bindEmail(email: string): Promise<BaseResponse<null>> {
-  return request('/api/account/email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    data: { email },
-  });
-}
-
-/** 解绑邮箱。DELETE /api/account/email */
-export async function unbindEmail(): Promise<BaseResponse<null>> {
-  return request('/api/account/email', { method: 'DELETE' });
-}

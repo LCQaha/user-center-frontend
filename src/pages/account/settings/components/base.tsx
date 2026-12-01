@@ -271,7 +271,7 @@ const BaseView: React.FC = () => {
             </Descriptions.Item>
           </Descriptions>
           <Typography.Paragraph type="secondary" style={{ marginTop: 12 }}>
-            手机号与邮箱的绑定 / 解绑请在「账号绑定」页操作。
+            请在「账号绑定」页管理手机号、绑定或更换邮箱。
           </Typography.Paragraph>
         </Card>
       </Col>

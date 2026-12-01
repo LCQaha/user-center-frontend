@@ -117,7 +117,7 @@
     "/api/login/account": {
       "post": {
         "tags": ["login"],
-        "description": "登录接口",
+        "description": "使用账号或当前绑定的邮箱及密码登录",
         "operationId": "login",
         "x-swagger-router-controller": "api",
         "requestBody": {
@@ -157,11 +157,191 @@
       },
       "x-swagger-router-controller": "api"
     },
+    "/api/account/email/code": {
+      "post": {
+        "tags": [
+          "api"
+        ],
+        "summary": "向待绑定或更换的新邮箱发送验证码",
+        "operationId": "sendBindingEmailCode",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindEmailCodeParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "业务结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCodeResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "发送过于频繁",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/account/email": {
+      "post": {
+        "tags": [
+          "api"
+        ],
+        "summary": "验证新邮箱并完成绑定或更换",
+        "operationId": "confirmBindingEmail",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmBindingEmailParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "业务结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/password/forgot/email-code": {
+      "post": {
+        "tags": [
+          "api"
+        ],
+        "summary": "申请密码找回验证码",
+        "operationId": "sendPasswordResetCode",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailAddressParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "业务结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCodeResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "发送过于频繁",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/password/forgot/reset": {
+      "post": {
+        "tags": [
+          "api"
+        ],
+        "summary": "验证邮箱并设置新密码",
+        "operationId": "resetForgottenPassword",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordParams"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "业务结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/register/email-code": {
+      "post": {
+        "tags": ["api"],
+        "summary": "发送注册邮箱验证码",
+        "operationId": "sendRegistrationEmailCode",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email"],
+                "properties": { "email": { "type": "string", "format": "email" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "验证码已提交发送",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/EmailCodeResponse" }
+              }
+            }
+          },
+          "429": {
+            "description": "发送过于频繁",
+            "headers": { "Retry-After": { "schema": { "type": "integer" } } }
+          }
+        }
+      }
+    },
     "/api/register": {
       "post": {
         "tags": ["api"],
         "summary": "注册用户",
-        "description": "使用密码注册用户，可选自定义账号；未提供时使用用户 ID + 100000",
+        "description": "使用邮箱验证码和密码注册，可选自定义账号",
         "operationId": "register",
         "x-swagger-router-controller": "api",
         "security": [],
@@ -368,10 +548,122 @@
           }
         }
       },
+      "EmailAddressParams": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          }
+        }
+      },
+      "BindEmailCodeParams": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
+      "ConfirmBindingEmailParams": {
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "issueId",
+          "code"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          },
+          "issueId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          }
+        }
+      },
+      "ResetPasswordParams": {
+        "type": "object",
+        "required": [
+          "email",
+          "issueId",
+          "code",
+          "newPassword",
+          "confirm"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "issueId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          },
+          "newPassword": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8
+          },
+          "confirm": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
+      "EmailActionResponse": {"type":"object","required":["code","message"],"properties":{"code":{"type":"string"},"message":{"type":"string"}}},
+      "EmailCodeResponse": {
+        "type": "object",
+        "required": ["code", "message", "data"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "data": {
+            "type": "object",
+            "required": ["issueId", "retryAfterSeconds", "expiresAt"],
+            "properties": {
+              "issueId": { "type": "string" },
+              "retryAfterSeconds": { "type": "integer", "minimum": 0 },
+              "expiresAt": { "type": "integer", "format": "int64", "description": "验证码失效时间，Unix 毫秒" }
+            }
+          }
+        }
+      },
       "RegisterParams": {
-        "required": ["nickname", "password", "confirm"],
+        "required": ["nickname", "password", "confirm", "email", "issueId", "code"],
         "type": "object",
         "properties": {
+          "email": { "type": "string", "format": "email", "maxLength": 254 },
+          "issueId": { "type": "string" },
+          "code": { "type": "string", "pattern": "^[0-9]{6}$" },
           "nickname": {
             "type": "string",
             "description": "必填的自定义昵称，去除首尾空白后保存，长度 1～30 个字符",
@@ -458,7 +750,8 @@
         "type": "object",
         "properties": {
           "username": {
-            "type": "string"
+            "type": "string",
+            "description": "登录账号或当前绑定的邮箱"
           },
           "password": {
             "type": "string"

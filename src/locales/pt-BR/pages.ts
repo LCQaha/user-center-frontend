@@ -1,7 +1,8 @@
 export default {
+  'pages.login.forgotPassword': 'Esqueci minha senha',
   'pages.login.success': 'Login efetuado com sucesso!',
-  'pages.login.username.placeholder': 'Usuário: admin or user',
-  'pages.login.username.required': 'Por favor insira seu usuário!',
+  'pages.login.username.placeholder': 'Nome de usuário ou e-mail',
+  'pages.login.username.required': 'Informe seu nome de usuário ou e-mail.',
   'pages.login.password.placeholder': 'Senha: ant.design',
   'pages.login.password.required': 'Por favor insira sua senha!',
   'pages.login.registerAccount': 'Registra Conta',

@@ -1,11 +1,9 @@
 import { request } from '@umijs/max';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  bindEmail,
   bindPhone,
   changePassword,
   getProfile,
-  unbindEmail,
   unbindPhone,
   updateProfile,
 } from './service';
@@ -79,22 +77,6 @@ describe('account settings service', () => {
   it('unbindPhone deletes /api/account/phone', async () => {
     await unbindPhone();
     expect(request).toHaveBeenCalledWith('/api/account/phone', {
-      method: 'DELETE',
-    });
-  });
-
-  it('bindEmail posts to /api/account/email', async () => {
-    await bindEmail('a@b.com');
-    expect(request).toHaveBeenCalledWith('/api/account/email', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      data: { email: 'a@b.com' },
-    });
-  });
-
-  it('unbindEmail deletes /api/account/email', async () => {
-    await unbindEmail();
-    expect(request).toHaveBeenCalledWith('/api/account/email', {
       method: 'DELETE',
     });
   });

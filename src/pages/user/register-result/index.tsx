@@ -27,7 +27,7 @@ const RegisterResult: React.FC<Record<string, unknown>> = () => {
           <span>账号 {account} 注册成功</span>
         </div>
       }
-      subTitle="现在可以使用该账号和密码登录。"
+      subTitle="登录时可输入账号或当前绑定的邮箱，再输入密码。"
       extra={actions}
     />
   );

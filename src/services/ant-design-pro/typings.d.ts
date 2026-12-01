@@ -1,4 +1,16 @@
 declare namespace API {
+  type BindEmailCodeParams = {
+    email: string;
+    password: string;
+  };
+
+  type ConfirmBindingEmailParams = {
+    email: string;
+    password: string;
+    issueId: string;
+    code: string;
+  };
+
   type CurrentUser = {
     name?: string;
     avatar?: string;
@@ -39,6 +51,21 @@ declare namespace API {
     data: Record<string, any>;
   };
 
+  type EmailActionResponse = {
+    code: string;
+    message: string;
+  };
+
+  type EmailAddressParams = {
+    email: string;
+  };
+
+  type EmailCodeResponse = {
+    code: string;
+    message: string;
+    data: { issueId: string; retryAfterSeconds: number; expiresAt: number };
+  };
+
   type ErrorResponse = {
     /** 业务约定的错误码 */
     code: string;
@@ -48,6 +75,7 @@ declare namespace API {
   };
 
   type LoginParams = {
+    /** 登录账号或当前绑定的邮箱 */
     username?: string;
     password?: string;
     autoLogin?: boolean;
@@ -73,6 +101,9 @@ declare namespace API {
   };
 
   type RegisterParams = {
+    email: string;
+    issueId: string;
+    code: string;
     /** 必填的自定义昵称，去除首尾空白后保存，长度 1～30 个字符 */
     nickname: string;
     /** 可选自定义账号；以字母开头，仅包含字母、数字或下划线，长度 4～20 位。未提供时使用用户 ID + 100000 */
@@ -95,5 +126,13 @@ declare namespace API {
     currentAuthority: "user" | "guest";
     /** 最终登录账号 */
     username: string;
+  };
+
+  type ResetPasswordParams = {
+    email: string;
+    issueId: string;
+    code: string;
+    newPassword: string;
+    confirm: string;
   };
 }

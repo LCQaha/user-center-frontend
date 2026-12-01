@@ -27,6 +27,12 @@ import { redirectToLogin } from './utils/sessionRedirect';
 
 const isDev = process.env.NODE_ENV === 'development';
 const loginPath = '/user/login';
+const publicAuthPaths = [
+  loginPath,
+  '/user/register',
+  '/user/register-result',
+  '/user/forgot-password',
+];
 
 const RequestFeedbackBridge = () => {
   const { message, notification } = AntdApp.useApp();
@@ -61,11 +67,7 @@ export async function getInitialState(): Promise<{
   };
   // 如果不是登录页面，执行
   const { location } = history;
-  if (
-    ![loginPath, '/user/register', '/user/register-result'].includes(
-      location.pathname,
-    )
-  ) {
+  if (!publicAuthPaths.includes(location.pathname)) {
     // 先用原会话查询身份，避免匿名 CSRF 预热先换掉已下线的 Cookie。
     const currentUser = await fetchUserInfo();
     void ensureCsrfToken();
@@ -124,7 +126,10 @@ export const layout: RunTimeLayoutConfig = ({
     onPageChange: () => {
       const { location } = history;
       // 如果没有登录，重定向到 login
-      if (!initialState?.currentUser && location.pathname !== loginPath) {
+      if (
+        !initialState?.currentUser &&
+        !publicAuthPaths.includes(location.pathname)
+      ) {
         history.replace(
           `${loginPath}?redirect=${encodeURIComponent(location.pathname + location.search + location.hash)}`,
         );
@@ -185,10 +190,19 @@ export const request: RequestConfig = {
   ...errorConfig,
 };
 
-export function rootContainer(container: React.ReactNode) {
+// Umi 的 Ant Design 插件在 innerProvider 提供 App 上下文。
+export function innerProvider(container: React.ReactNode) {
   return (
     <>
       <RequestFeedbackBridge />
+      {container}
+    </>
+  );
+}
+
+export function rootContainer(container: React.ReactNode) {
+  return (
+    <>
       <OfflineBanner />
       <ErrorBoundary>{container}</ErrorBoundary>
     </>

@@ -2,6 +2,7 @@ import { DeleteOutlined } from '@ant-design/icons';
 import { history, useModel } from '@umijs/max';
 import { Alert, App, Button, Form, Input, List, Modal } from 'antd';
 import React, { startTransition, useState } from 'react';
+import NewPasswordFields from '@/components/NewPasswordFields';
 import { deleteAccount } from '@/services/ant-design-pro/api';
 import { clearCsrfToken, ensureCsrfToken } from '@/utils/csrf';
 import { changePassword } from '../service';
@@ -13,8 +14,6 @@ interface ChangePasswordForm {
   newPassword: string;
   confirm: string;
 }
-
-const MAX_PASSWORD_BYTES = 72;
 
 const SecurityView: React.FC = () => {
   const { message } = App.useApp();
@@ -153,55 +152,7 @@ const SecurityView: React.FC = () => {
               disabled={changingPassword}
             />
           </Form.Item>
-          <Form.Item
-            label="新密码"
-            name="newPassword"
-            rules={[
-              { required: true, message: '请输入新密码' },
-              { min: 8, message: '密码长度不能少于 8 位' },
-              {
-                validator: (_, value?: string) => {
-                  if (
-                    value &&
-                    new TextEncoder().encode(value).length > MAX_PASSWORD_BYTES
-                  ) {
-                    return Promise.reject(
-                      new Error('密码不能超过 72 个 UTF-8 字节'),
-                    );
-                  }
-                  return Promise.resolve();
-                },
-              },
-            ]}
-          >
-            <Input.Password
-              autoComplete="new-password"
-              placeholder="至少 8 位"
-              disabled={changingPassword}
-            />
-          </Form.Item>
-          <Form.Item
-            label="确认新密码"
-            name="confirm"
-            dependencies={['newPassword']}
-            rules={[
-              { required: true, message: '请再次输入新密码' },
-              ({ getFieldValue }) => ({
-                validator: (_, value?: string) => {
-                  if (!value || getFieldValue('newPassword') === value) {
-                    return Promise.resolve();
-                  }
-                  return Promise.reject(new Error('两次输入的密码不一致'));
-                },
-              }),
-            ]}
-          >
-            <Input.Password
-              autoComplete="new-password"
-              placeholder="请再次输入新密码"
-              disabled={changingPassword}
-            />
-          </Form.Item>
+          <NewPasswordFields disabled={changingPassword} />
         </Form>
       </Modal>
 
