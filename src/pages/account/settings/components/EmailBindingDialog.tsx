@@ -75,7 +75,11 @@ export default function EmailBindingDialog({
         if (!submitting) close();
       }}
     >
-      {replacing && <p>更换成功后，请使用新邮箱登录或找回密码。</p>}
+      {replacing && (
+        <p>
+          更换成功后，请使用新邮箱登录或找回密码。原邮箱会释放，可用于注册其他账号。
+        </p>
+      )}
       <Form
         form={form}
         layout="vertical"
